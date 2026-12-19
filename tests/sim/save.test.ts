@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { placeRack } from "../../src/sim/actions";
 import { gameOver } from "../../src/sim/outcome";
-import { deserialize, serialize } from "../../src/sim/save";
+import { deserialize, migrate, serialize } from "../../src/sim/save";
 import { createGameState } from "../../src/sim/state";
 import { step } from "../../src/sim/step";
 
@@ -28,6 +28,23 @@ test("a file that is not a save is rejected", () => {
     JSON.stringify({ ...good, state: { ...good.state, site: { capKw: 1, rooms: [{ ...good.state.site.rooms[0], temp: [1] }] } } }),
   ];
   for (const text of broken) expect(deserialize(text), text.slice(0, 80)).toBeNull();
+});
+
+test("a save from before the game was renamed still loads", () => {
+  const s = createGameState(3);
+  const old = JSON.stringify({ ...JSON.parse(serialize(s)), game: "provider-manager" });
+  expect(serialize(deserialize(old)!)).toBe(serialize(s));
+});
+
+test("an old save is brought up to date one version at a time", () => {
+  const steps = { 1: (s: any) => ({ ...s, b: s.a * 2 }), 2: (s: any) => ({ ...s, c: s.b + 1 }) };
+  expect(migrate({ a: 5 }, 1, steps, 3)).toEqual({ a: 5, b: 10, c: 11 });
+  expect(migrate({ b: 1 }, 2, steps, 3)).toEqual({ b: 1, c: 2 });
+  expect(migrate({ a: 1 }, 3, steps, 3)).toEqual({ a: 1 });
+  expect(migrate({}, 4, steps, 3)).toBeNull(); // made by a newer game
+  expect(migrate({}, 0, steps, 3)).toBeNull();
+  expect(migrate({}, "1", steps, 3)).toBeNull();
+  expect(migrate({}, 1, { 2: steps[2] }, 3)).toBeNull(); // a step is missing
 });
 
 test("the game is lost on bankruptcy or on reputation zero", () => {

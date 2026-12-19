@@ -1,7 +1,27 @@
 import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
+const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
 const VERSION = 1;
+
+// MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
+// When the save format changes: bump VERSION and add the step from the
+// previous one, so every save ever made still loads.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Migration = (state: any) => any;
+export const MIGRATIONS: Record<number, Migration> = {};
+
+// A saved state brought up to the current version, or null if it cannot be.
+export function migrate(state: unknown, from: unknown, steps: Record<number, Migration> = MIGRATIONS, to = VERSION): unknown {
+  if (typeof from !== "number" || !Number.isInteger(from) || from < 1 || from > to) return null;
+  let s = state;
+  for (let v = from; v < to; v++) {
+    const up = steps[v];
+    if (!up) return null;
+    s = up(s);
+  }
+  return s;
+}
 
 // The whole game as text. The heat scratch buffer is working memory, not saved.
 export function serialize(state: GameState): string {
@@ -13,8 +33,10 @@ export function serialize(state: GameState): string {
 export function deserialize(text: string): GameState | null {
   try {
     const file = JSON.parse(text);
-    if (file?.game !== GAME || file.version !== VERSION) return null;
-    const s = file.state;
+    if (file?.game !== GAME && !FORMER_NAMES.includes(file?.game)) return null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const s = migrate(file.state, file.version) as any;
+    if (!s || typeof s !== "object") return null;
     const numbers = [s.minute, s.cash, s.reputation, s.nextId, s.rng, s.nextContractNo, s.site.capKw];
     const lists = [s.log, s.offers, s.contracts, s.site.rooms];
     if (!numbers.every(Number.isFinite) || !lists.every(Array.isArray) || s.site.rooms.length === 0) return null;
