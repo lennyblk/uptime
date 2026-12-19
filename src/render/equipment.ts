@@ -114,7 +114,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   if (text) {
     setFont(ctx, fs);
     const temp = rackTemp(room, rack);
-    const auto = `${rack.watchdog ? " ↻" : ""}${rack.firewall ? " ⛨" : ""}`;
+    const auto = `${rack.compute ? " €" : ""}${rack.watchdog ? " ↻" : ""}${rack.firewall ? " ⛨" : ""}`;
     pair(ctx, x + pad, x + w - pad, y + pad / 2 + fs / 2,
       [t("log.rack", { n: rack.no }), t("log.rackShort", { n: rack.no })], P.hi,
       hot || warm ? `⚠ ${fmtTemp(temp)}` : fmtTemp(temp), hot ? P.alert : warm ? P.heat : P.dim);

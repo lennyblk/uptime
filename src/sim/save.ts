@@ -2,14 +2,22 @@ import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
 const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
-const VERSION = 1;
+const VERSION = 2;
 
 // MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
 // When the save format changes: bump VERSION and add the step from the
 // previous one, so every save ever made still loads.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Migration = (state: any) => any;
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // 1 → 2: compute racks and their market. Which help was shown moved out of
+  // the save, to the player's browser (ui/tips.ts).
+  1: ({ rackSeen: _r, faultSeen: _f, ...s }) => ({
+    ...s,
+    stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, ...s.stats, computeEarned: 0 },
+    market: { price: 1, trend: 0 },
+  }),
+};
 
 // A saved state brought up to the current version, or null if it cannot be.
 export function migrate(state: unknown, from: unknown, steps: Record<number, Migration> = MIGRATIONS, to = VERSION): unknown {

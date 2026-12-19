@@ -32,6 +32,7 @@ export const GOALS: Goal[] = [
   { id: "clean-day", target: 24, reward: 3000, value: (s) => Math.floor(s.stats.cleanMinutes / 60) },
   { id: "reputation-70", target: 70, reward: 4000, value: (s) => Math.floor(s.reputation) },
   { id: "automate", target: 1, reward: 3000, value: automations },
+  { id: "compute", target: 5000, reward: 3000, value: (s) => Math.floor(s.stats.computeEarned) },
   { id: "sold-20", target: 20, reward: 5000, value: sold },
   { id: "cut-held", target: 1, reward: 4000, value: (s) => s.stats.cutsHeld },
   { id: "sold-40", target: 40, reward: 10000, value: sold },

@@ -67,6 +67,11 @@ export function wheelFactor(deltaY: number, pinch: boolean): number {
   return Math.exp(-d * (pinch ? 0.01 : 0.0016));
 }
 
+// The camera moved so that a spot of the floor (in dots) sits in the middle of the view.
+export function centerOn(cam: Camera, viewW: number, viewH: number, wx: number, wy: number): Camera {
+  return { x: viewW / 2 - wx * DOT * cam.zoom, y: viewH / 2 - wy * DOT * cam.zoom, zoom: cam.zoom };
+}
+
 export function pan(cam: Camera, dx: number, dy: number): Camera {
   return { x: cam.x + dx, y: cam.y + dy, zoom: cam.zoom };
 }

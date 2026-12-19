@@ -1,7 +1,7 @@
 import "./style.css";
 import { pickLang, setLang, t, type Lang, fmtEur } from "./i18n";
 import { advanceClock } from "./loop";
-import { clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
+import { centerOn, clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
 import { drawEquipment, drawGhost, drawServerPreview, serverAt, type Clients } from "./render/equipment";
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawCableHint, drawLinks, Requests } from "./render/links";
@@ -19,8 +19,9 @@ import { haggle } from "./sim/contracts";
 import { connect, moveInRack, upgradeSwitch } from "./sim/network";
 import { airing, filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
-import { rackRect } from "./sim/geometry";
+import { rackRect, type Rect } from "./sim/geometry";
 import { isTidy, serversByContract } from "./sim/contracts";
+import { setCompute } from "./sim/compute";
 import { actionsFor, type Action, type ActionSet, switchActions } from "./ui/actions";
 import { showFirstHelp } from "./ui/firsthelp";
 import { deserialize, serialize } from "./sim/save";
@@ -42,6 +43,7 @@ import { mountToolbar } from "./ui/toolbar";
 import { mountTopbar } from "./ui/topbar";
 import { mountZoom } from "./ui/zoom";
 import { mountTutorial } from "./ui/tutorial";
+import { loadSeen, nextTip, saveSeen, type Tip } from "./ui/tips";
 import { enterStep, STEPS, targetOf, tickTour, type Target, type Tour } from "./ui/tutorial-steps";
 
 // Every new game draws different offers.
@@ -151,14 +153,18 @@ function aim(target: Target | null): void {
     return tutoCard.point({ x: r.x, y: r.y, w: r.width, h: r.height }, target.accent);
   }
   aimed = "";
+  tutoCard.point(onScreen(target.rect), target.accent);
+}
+// Where a spot of the floor is on screen, kept at the edge of the view when
+// it is scrolled out of it.
+function onScreen(rect: Rect): { x: number; y: number; w: number; h: number } {
   const view = canvas.getBoundingClientRect();
-  const [sx, sy] = toScreen(cam, target.rect.x, target.rect.y);
-  const w = target.rect.w * DOT * cam.zoom;
-  const h = target.rect.h * DOT * cam.zoom;
-  // kept at the edge of the view when the spot is scrolled out of it
+  const [sx, sy] = toScreen(cam, rect.x, rect.y);
+  const w = rect.w * DOT * cam.zoom;
+  const h = rect.h * DOT * cam.zoom;
   const x = view.x + Math.min(Math.max(sx, 0), Math.max(0, viewW - w));
   const y = view.y + Math.min(Math.max(sy, 0), Math.max(0, viewH - h));
-  tutoCard.point({ x, y, w, h }, target.accent);
+  return { x, y, w, h };
 }
 // Picks up a tutorial left half way.
 function resumeTour(): void {
@@ -202,6 +208,7 @@ function act(id: Action["id"]): void {
   else if (id === "repair") refused = clim && repairClim(state, clim);
   else if (id === "watchdog") refused = rack && buyWatchdog(state, rack);
   else if (id === "firewall") refused = rack && buyFirewall(state, rack);
+  else if (id === "compute") { if (rack) setCompute(rack, !rack.compute); }
   else if (rack && server) {
     if (id === "reboot" || id === "replace") refused = repairServer(state, rack, server.id);
     else if (id === "move") carrying = true;
@@ -654,33 +661,39 @@ function clientMarks(now: number): Clients {
   }));
 }
 
-// Explained once, with the game paused: the first rack (without the tutorial,
-// which covers it) and the first breakdown.
+// Tips come when the situation does, once per player, with the game paused
+// (ui/tips.ts). None while the tutorial or the menu is open.
+const tipsSeen = loadSeen();
 let help: ReturnType<typeof showFirstHelp> | null = null;
-let helpTarget = "";
+let helpTip: Tip | null = null;
 function firstHelp(): void {
   if (!help) {
     if (tour || menuOpen) return;
-    let kind: "rack" | "fault";
-    if (!state.rackSeen && state.contracts.length === 0 && state.site.rooms.some((r) => r.racks.length > 0)) {
-      kind = "rack";
-      state.rackSeen = true;
-      helpTarget = "#bottom .group.tools";
-    } else if (!state.faultSeen && state.mails.length > 0) {
-      kind = "fault";
-      state.faultSeen = true;
-      helpTarget = "#right .messages";
-    } else return;
+    const tip = nextTip(state, tipsSeen);
+    if (!tip) return;
+    tipsSeen.add(tip.id);
+    saveSeen(tipsSeen);
+    helpTip = tip;
+    // bring the rack it is about into view
+    const about = tip.rack?.(state);
+    if (about) {
+      const r = rackRect(about);
+      cam = clampCamera(centerOn(cam, viewW, viewH, r.x + r.w / 2, r.y + r.h / 2), viewW, viewH, room);
+      userMoved = true;
+    }
     const resume = speed || 1;
     speed = 0;
-    help = showFirstHelp(kind, () => {
+    help = showFirstHelp(tip.id, tip.accent, () => {
       help = null;
       speed = resume;
       refresh();
     });
     refresh();
   }
-  const target = document.querySelector(helpTarget);
+  // on the rack it is about when there is one, else on its part of the screen
+  const rack = helpTip?.rack?.(state);
+  if (rack) return help.place(onScreen(rackRect(rack)));
+  const target = helpTip && document.querySelector(helpTip.target);
   if (target) {
     const r = target.getBoundingClientRect();
     help.place({ x: r.x, y: r.y, w: r.width, h: r.height });

@@ -74,21 +74,30 @@ export function mountToolbar(
 
   return {
     update(tool: Tool, actions: ActionSet | null) {
-      const key = actions ? JSON.stringify(actions) : "";
+      // rebuilt only when the buttons themselves change: a label that moves
+      // every minute (an estimate) is updated in place, so a click never lands
+      // on a button replaced between press and release
+      const key = actions ? JSON.stringify([actions.title, actions.list.map((a) => a.id)]) : "";
       if (key !== shown) {
         shown = key;
         context.hidden = !actions;
         const list = el("div", "actions");
         for (const a of actions?.list ?? []) {
-          const b = el("button", `act ${a.id}`, a.label);
+          const b = el("button", `act ${a.id}`);
           b.type = "button";
-          b.disabled = !!a.disabled;
           b.dataset.action = a.id;
           b.addEventListener("click", () => onAction(a.id));
           list.append(b);
         }
         context.replaceChildren(el("div", "dim title", actions?.title ?? ""), list);
       }
+      const buttons = context.querySelectorAll<HTMLButtonElement>("button.act");
+      (actions?.list ?? []).forEach((a, i) => {
+        const b = buttons[i];
+        if (!b) return;
+        if (b.textContent !== a.label) b.textContent = a.label;
+        b.disabled = !!a.disabled;
+      });
       const cash = getState().cash;
       for (const { tool: v, b } of toolButtons) b.classList.toggle("on", sameTool(v, tool));
       for (const { item, b } of itemButtons) {

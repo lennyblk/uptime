@@ -2,18 +2,20 @@ import { CONTRACTS } from "../data/contracts";
 import { RACK, SERVERS } from "../data/equipment";
 import { FAULTS } from "../data/faults";
 import { UPGRADES } from "../data/upgrades";
+import { computing } from "./compute";
+import { COMPUTE } from "../data/compute";
 import { isTidy, random } from "./contracts";
 import { pushLog } from "./log";
 import { rackU } from "./power";
 import type { Clim, GameState, Rack, Refusal } from "./state";
 
-// Only what a client relies on can break: servers of a contract past its grace
-// period, and clims once there is such a contract. Free spares never do, and a
-// new player is left alone while setting up.
+// Only what is at work can break: servers of a contract past its grace period,
+// servers computing (less often), and clims once there is such a contract.
+// Free spares never do, and a new player is left alone while setting up.
 export function stepFaults(state: GameState): void {
   const live = new Set(state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => c.id));
   // a big fleet breaks down more often, server for server
-  const sold = state.site.rooms.reduce((n, room) => n + room.racks.reduce((m, r) => m + r.servers.filter((x) => x.contractId !== null).length, 0), 0);
+  const sold = state.site.rooms.reduce((n, room) => n + room.racks.reduce((m, r) => m + r.servers.filter((x) => x.contractId !== null || computing(r, x)).length, 0), 0);
   const fleet = 1 + sold / FAULTS.fleetPerFactor;
   for (const room of state.site.rooms) {
     for (const rack of room.racks) {
@@ -25,8 +27,9 @@ export function stepFaults(state: GameState): void {
           }
           continue;
         }
-        if (server.contractId === null || !live.has(server.contractId)) continue;
-        const factor = ((rack.hot ? FAULTS.hotFactor : rack.warm ? FAULTS.warmFactor : 1) * fleet) / 60;
+        const working = computing(rack, server);
+        if (!working && (server.contractId === null || !live.has(server.contractId))) continue;
+        const factor = ((rack.hot ? FAULTS.hotFactor : rack.warm ? FAULTS.warmFactor : 1) * fleet * (working ? COMPUTE.faultFactor : 1)) / 60;
         const roll = random(state);
         if (roll >= (FAULTS.freezePerHour + FAULTS.partPerHour) * factor) continue;
         const kind = roll < FAULTS.freezePerHour * factor ? "freeze" : "part";

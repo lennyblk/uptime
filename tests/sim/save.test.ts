@@ -58,3 +58,17 @@ test("the game is lost on bankruptcy or on reputation zero", () => {
   s.reputation = 0;
   expect(gameOver(s)).toBe("reputation");
 });
+
+test("a save from before mining gets a market and loses the old help flags", () => {
+  const s = createGameState(2);
+  const v1 = JSON.parse(serialize(s));
+  delete v1.state.market;
+  delete v1.state.stats.computeEarned;
+  v1.state.rackSeen = true;
+  v1.version = 1;
+  const back = deserialize(JSON.stringify(v1))!;
+  expect(back.market).toEqual({ price: 1, trend: 0 });
+  expect(back.stats.computeEarned).toBe(0);
+  expect("rackSeen" in back).toBe(false);
+  expect(JSON.parse(serialize(back))).toEqual(JSON.parse(serialize(s)));
+});

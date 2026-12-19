@@ -1,6 +1,8 @@
 import { CONFIG } from "../data/config";
+import { COMPUTE } from "../data/compute";
 import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
 import { netPerHour } from "../sim/contracts";
+import { computePerHour } from "../sim/compute";
 import { airTemp } from "../sim/heat";
 import { usedKw } from "../sim/power";
 import type { GameState } from "../sim/state";
@@ -48,6 +50,8 @@ export function mountTopbar(
   root.append(menu, speeds, clock);
   const cash = labelled(root, "top.cash");
   const net = labelled(root, "top.net");
+  const market = labelled(root, "top.market");
+  market.parentElement!.dataset.stat = "market";
   const power = labelled(root, "top.power");
   const gauge = el("span", "gauge");
   const gaugeFill = el("i");
@@ -78,6 +82,12 @@ export function mountTopbar(
       const d = CONFIG.display;
       air.className = a > d.airAlertC ? "alert" : a > d.airWarnC ? "heat" : "hi";
       rep.textContent = fmtPct(s.reputation);
+      // the market: its price as a share of normal, an arrow for where it heads
+      const { price, trend } = s.market;
+      const arrow = trend > 0.0005 ? " ▲" : trend < -0.0005 ? " ▼" : "";
+      market.textContent = `${fmtPct(price * 100)}${arrow}`;
+      market.className = price < COMPUTE.lowPrice ? "alert" : price < 1 ? "heat" : "cold";
+      market.parentElement!.title = t("top.marketHelp", { now: fmtEurRate(computePerHour(s)), earned: fmtEur(s.stats.computeEarned) });
     },
   };
 }

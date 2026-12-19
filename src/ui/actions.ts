@@ -3,13 +3,14 @@ import { SERVERS } from "../data/equipment";
 import { NET } from "../data/network";
 import { FAULTS } from "../data/faults";
 import { UPGRADES } from "../data/upgrades";
-import { fmtEur, t } from "../i18n";
+import { fmtEur, fmtEurRate, t } from "../i18n";
+import { computeEstimate } from "../sim/compute";
 import { linkOf, portsOf, portsUsed, uplinkCapacity, uplinkGbps } from "../sim/network";
 import type { Clim, GameState, Rack, Room, Server, Switch } from "../sim/state";
 import { soldServers } from "../sim/upgrades";
 
 export interface Action {
-  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall" | "upgrade" | `link:${number}`;
+  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall" | "compute" | "upgrade" | `link:${number}`;
   label: string;
   disabled?: boolean;
 }
@@ -32,6 +33,13 @@ function watchdog(state: GameState, rack: Rack | null): Action[] {
 function firewall(rack: Rack | null): Action[] {
   if (!rack || rack.firewall) return [];
   return [{ id: "firewall", label: `${t("action.firewall")} · ${fmtEur(NET.firewallPrice)}` }];
+}
+
+// Switches a rack between serving clients and computing, with what it would earn.
+function compute(state: GameState, rack: Rack | null): Action[] {
+  if (!rack) return [];
+  if (rack.compute) return [{ id: "compute", label: t("action.computeOff") }];
+  return [{ id: "compute", label: `${t("action.computeOn")} · ~${fmtEurRate(computeEstimate(state, rack))}` }];
 }
 
 // One button per other place the rack can be plugged into, with its free ports.
@@ -62,9 +70,9 @@ export function actionsFor(state: GameState, rack: Rack | null, server: Server |
     if (server.fault?.kind === "part" && !busy) list.push({ id: "replace", label: `${t("action.replace")} · ${fmtEur(FAULTS.partPrice[server.kind])}` });
     list.push({ id: "move", label: t("action.move"), disabled: !!server.fault });
     list.push({ id: "remove", label: `${t("card.remove")} +${fmtEur(SERVERS[server.kind].price * CONFIG.refundRatio)}` });
-    return [...list, ...watchdog(state, rack), ...firewall(rack)];
+    return [...list, ...compute(state, rack), ...watchdog(state, rack), ...firewall(rack)];
   }
-  if (rack) return [...watchdog(state, rack), ...firewall(rack)];
+  if (rack) return [...compute(state, rack), ...watchdog(state, rack), ...firewall(rack)];
   if (clim?.fault && clim.fault.until === null) return [{ id: "repair", label: `${t("action.repair")} · ${fmtEur(FAULTS.climPrice)}` }];
   return [];
 }

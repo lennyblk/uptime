@@ -117,6 +117,11 @@ html, body {
 
 .gauge > i { display: block; height: 100%; background: var(--txt); }
 .gauge > i.alert { background: var(--alert); }
+/* narrow windows: tighter top bar, the power figures stay without their gauge */
+@media (max-width: 1200px) {
+  #top { gap: 10px; }
+  #top .gauge { display: none; }
+}
 button:focus { outline: none; }
 button:focus-visible { outline: 1px solid var(--cold); outline-offset: 1px; }
 

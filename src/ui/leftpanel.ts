@@ -8,6 +8,7 @@ import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtNum, fmtTemp, t } from "../i18n";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rentPerHour } from "../sim/contracts";
+import { computing, rackComputePerHour } from "../sim/compute";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
 import { rackKw, rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room, Switch } from "../sim/state";
@@ -139,10 +140,14 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     const c = contractOf(s.contractId);
     if (c && !s.fault) earns += (c.perHour / c.count) * (rack.hot ? CONTRACTS.throttledRatio : 1);
   }
+  const computes = rackComputePerHour(state, rack);
+  earns += computes;
   const used = rackU(rack);
   const out: HTMLElement[] = [
     el("div", "hi", t(itemKeys("rack").name)),
     el("p", "desc", t(itemKeys("rack").desc)),
+    row(t("card.mode"), t(rack.compute ? "card.modeCompute" : "card.modeClients"), rack.compute ? "cold" : "hi"),
+    ...(rack.compute ? [el("p", "desc", t("card.computeHelp"))] : []),
     row(t("card.u"), `${used}U / ${RACK.u}U`),
     row(t("card.kw"), fmtKw(kw)),
     row(t("card.heat"), fmtKw(kw)),
@@ -169,7 +174,8 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     line.append(el("span", "dim ulabel", label), el("span", "uname", t(itemKeys(s.kind).name)));
     const sub = el("div", "usub");
     const c = contractOf(s.contractId);
-    sub.append(el("span", c ? "cold" : "dim", `${t("card.client")} ${c ? `${c.client} #${c.no}` : t("card.free")}`));
+    const works = computing(rack, s);
+    sub.append(el("span", c || works ? "cold" : "dim", c ? `${t("card.client")} ${c.client} #${c.no}` : works ? t("card.computing") : `${t("card.client")} ${t("card.free")}`));
     const b = el("button", "remove", `${t("card.remove")} +${fmtEur(spec.price * CONFIG.refundRatio)}`);
     b.type = "button";
     b.dataset.rack = String(rack.id);

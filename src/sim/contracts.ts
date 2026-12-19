@@ -5,6 +5,7 @@ import { RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { UPGRADES } from "../data/upgrades";
 import { RENT, EVENTS } from "../data/events";
 import { NET } from "../data/network";
+import { computePerHour } from "./compute";
 import { powered, running, silencedSince } from "./events";
 import { latencyMs, linkOf } from "./network";
 import { pushLog } from "./log";
@@ -91,7 +92,7 @@ export interface Estimate {
 
 export function offerEstimate(state: GameState, o: Offer): Estimate {
   const spec = SERVERS[o.kind];
-  const free = allServers(state).filter((x) => x.server.kind === o.kind && x.server.contractId === null).length;
+  const free = allServers(state).filter((x) => x.server.kind === o.kind && x.server.contractId === null && !x.rack.compute).length;
   const missing = Math.max(0, o.count - free);
   const kw = o.count * spec.kw;
   const marginPerHour = o.perHour - kw * CONFIG.kwhPrice;
@@ -111,11 +112,11 @@ function assign(state: GameState): void {
     if (have >= c.count) continue;
     // tidy first: racks already holding the contract, then those with the most free of its kind
     const free = new Map<Rack, number>();
-    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null && linkOf(x.rack) !== null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
+    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null && !x.rack.compute && linkOf(x.rack) !== null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
     const rank = (r: Rack) => (mine.some((m) => m.rack === r) ? 100 : 0) + (free.get(r) ?? 0);
     for (const x of [...servers].sort((a, b) => rank(b.rack) - rank(a.rack))) {
       if (have >= c.count) break;
-      if (x.server.kind === c.kind && x.server.contractId === null && linkOf(x.rack) !== null) {
+      if (x.server.kind === c.kind && x.server.contractId === null && !x.rack.compute && linkOf(x.rack) !== null) {
         x.server.contractId = c.id;
         have++;
       }
@@ -202,7 +203,7 @@ export function rentPerHour(state: GameState): number {
 
 // A spare for a traffic spike: a free server of the kind, installed and working.
 export function hasSpare(state: GameState, kind: ServerKind): boolean {
-  return allServers(state).some((x) => x.server.kind === kind && x.server.contractId === null && !x.server.fault);
+  return allServers(state).some((x) => x.server.kind === kind && x.server.contractId === null && !x.rack.compute && !x.server.fault);
 }
 
 // Asks for more money. A good reputation helps; a refusal
@@ -223,7 +224,7 @@ export function haggle(state: GameState, id: number): void {
 
 export function netPerHour(state: GameState): number {
   const elec = powered(state) ? usedKw(state.site) * CONFIG.kwhPrice : 0;
-  let net = -elec - upkeepPerHour(state) - rentPerHour(state);
+  let net = computePerHour(state) - elec - upkeepPerHour(state) - rentPerHour(state);
   const owned = serversByContract(state);
   for (const c of state.contracts) {
     const st = contractStatus(state, c, owned.get(c.id) ?? []);

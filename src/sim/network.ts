@@ -30,10 +30,11 @@ export function connect(room: Room, rack: Rack, target: number | null): Refusal 
   return null;
 }
 
-// What a rack's servers under contract ask of its cable.
+// What a rack's working servers ask of its cable: those under contract, and
+// in a compute rack the free ones too.
 export function rackGbps(rack: Rack): number {
   let sum = 0;
-  for (const s of rack.servers) if (s.contractId !== null && !s.fault) sum += NET.gbps[s.kind];
+  for (const s of rack.servers) if ((s.contractId !== null || rack.compute) && !s.fault) sum += NET.gbps[s.kind];
   return sum;
 }
 

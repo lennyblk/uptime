@@ -33,6 +33,7 @@ export interface Rack {
   link?: number | null; // see sim/network.ts linkOf
   slow?: boolean; // last known "network saturated" state
   firewall?: boolean;
+  compute?: boolean; // its free servers work for the market, never for a contract
 }
 
 export interface Switch {
@@ -160,10 +161,9 @@ export interface GameState {
   heatwaveOverAt?: number; // the last heat wave ended then
   nextEventAt: number; // 0: not drawn yet
   goalsDone: string[];
-  stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number }; // for the goals
+  stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number; computeEarned: number }; // for the goals
+  market: { price: number; trend: number }; // what compute pays, and where it is heading
   nextContractNo: number;
-  faultSeen?: boolean; // the first-breakdown help has been shown
-  rackSeen?: boolean; // so has the first-rack one
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
 }
@@ -217,7 +217,8 @@ export function createGameState(seed = 1): GameState {
     antiDdos: false,
     nextEventAt: 0,
     goalsDone: [],
-    stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0 },
+    stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, computeEarned: 0 },
+    market: { price: 1, trend: 0 },
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

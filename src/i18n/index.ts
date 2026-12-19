@@ -1,4 +1,5 @@
 import { NET } from "../data/network";
+import { COMPUTE } from "../data/compute";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { UPGRADES } from "../data/upgrades";
@@ -70,6 +71,10 @@ function gameSlots(): Record<string, string> {
     techDelay: String(UPGRADES.tech.delayMinutes),
     supportDelay: String(UPGRADES.autoSupport.delayMinutes),
     slaTolerance: String(UPGRADES.sla.toleranceMinutes),
+    mineShare: fmtPct((COMPUTE.yieldPerHour.gpu / CONTRACTS.perServerHour.gpu) * 100),
+    marketLow: fmtPct(COMPUTE.lowPrice * 100),
+    marketMin: fmtPct(COMPUTE.market.min * 100),
+    marketMax: fmtPct(COMPUTE.market.max * 100),
   };
 }
 
