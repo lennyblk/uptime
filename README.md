@@ -1,8 +1,8 @@
-# Provider Manager
+# Uptime
 
 A management game: you run a small hosting company. Build your server room, sign clients, fix what breaks, and try not to go under.
 
-**[▶ Play in the browser](https://lennyblk.github.io/provider-manager/)**
+**[▶ Play in the browser](https://lennyblk.github.io/uptime/)**
 
 <p align="center">
   <img src="docs/preview.gif" width="720" alt="Provider Manager gameplay">

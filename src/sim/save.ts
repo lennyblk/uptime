@@ -1,6 +1,6 @@
 import type { GameState, Room } from "./state";
 
-const GAME = "provider-manager";
+const GAME = "uptime";
 const VERSION = 1;
 
 // The whole game as text. The heat scratch buffer is working memory, not saved.

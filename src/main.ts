@@ -106,7 +106,7 @@ resize();
 
 // Language: saved between visits; switching remounts the panels in place,
 // the game itself is untouched.
-const LANG_KEY = "provider-manager.lang";
+const LANG_KEY = "uptime.lang";
 function applyLang(l: Lang): void {
   setLang(l);
   document.documentElement.lang = l;
@@ -128,7 +128,7 @@ let tutoCard: ReturnType<typeof mountTutorial>;
 
 // The tutorial follows the player, not the save: the step reached is kept in
 // the browser, "done" once finished or skipped.
-const TUTO_KEY = "provider-manager.tutorial";
+const TUTO_KEY = "uptime.tutorial";
 let tour: Tour | null = null;
 function showStep(next: Tour | null): void {
   tour = next;
@@ -379,16 +379,16 @@ function renderMenu(): void {
   showMenu(
     menuOpen
       ? {
-          over,
-          canResume: started && !over,
-          canSave: started && !over,
-          files: filesSupported(),
-          file: fileName(),
-          fileAt,
-          minute: state.minute,
-          error: menuError,
-          confirming,
-        }
+        over,
+        canResume: started && !over,
+        canSave: started && !over,
+        files: filesSupported(),
+        file: fileName(),
+        fileAt,
+        minute: state.minute,
+        error: menuError,
+        confirming,
+      }
       : null,
     { resume: closeMenu, tutorial: () => { closeMenu(); showStep(enterStep(0, state)); }, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
   );

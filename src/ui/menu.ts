@@ -30,7 +30,7 @@ export function showMenu(view: MenuView | null, on: MenuActions): void {
   const back = el("div");
   back.id = "menu";
   const box = el("div", "menubox");
-  box.append(el("h1", "hi", "provider manager"));
+  box.append(el("h1", "hi", "uptime"));
   if (view.over) {
     box.append(
       el("h2", "alert", t("menu.over")),

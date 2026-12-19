@@ -9,13 +9,13 @@ interface Pickers {
   showOpenFilePicker?(o: object): Promise<Handle[]>;
 }
 const pickers = window as unknown as Pickers;
-const TYPES = [{ description: "provider-manager", accept: { "application/json": [".json"] } }];
+const TYPES = [{ description: "uptime", accept: { "application/json": [".json"] } }];
 
 export function downloadSave(text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "provider-manager.json";
+  a.download = "uptime.json";
   document.body.append(a);
   a.click();
   a.remove();
@@ -47,7 +47,7 @@ export const forgetFile = (): void => {
 // Asks where to save. False if the player cancels.
 export async function chooseSaveFile(): Promise<boolean> {
   try {
-    handle = await pickers.showSaveFilePicker!({ suggestedName: "provider-manager.json", types: TYPES });
+    handle = await pickers.showSaveFilePicker!({ suggestedName: "uptime.json", types: TYPES });
     return true;
   } catch {
     return false;
