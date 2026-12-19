@@ -1,6 +1,6 @@
 import { CONTRACTS } from "../data/contracts";
 import { MAILS } from "../data/mails";
-import { random } from "./contracts";
+import { random, serversByContract } from "./contracts";
 import { pushLog } from "./log";
 import { changeRep } from "./reputation";
 import type { Contract, GameState, Mail, MailTopic, Refusal, Server } from "./state";
@@ -9,10 +9,10 @@ export type Answer = "ack" | "credit" | "deny";
 
 const broken = (s: Server) => s.fault?.kind === "freeze" || s.fault?.kind === "part";
 
-function serversOf(state: GameState, contractId: number): { server: Server; hot: boolean }[] {
-  return state.site.rooms.flatMap((room) =>
-    room.racks.flatMap((rack) => rack.servers.filter((s) => s.contractId === contractId).map((server) => ({ server, hot: rack.hot || !!rack.slow }))),
-  );
+type Owned = ReturnType<typeof serversByContract>;
+
+function serversOf(owned: Owned, contractId: number): { server: Server; hot: boolean }[] {
+  return (owned.get(contractId) ?? []).map(({ server, rack }) => ({ server, hot: rack.hot || !!rack.slow }));
 }
 
 function send(state: GameState, c: Contract, topic: MailTopic, serverId: number | null, real: boolean): void {
@@ -24,18 +24,19 @@ function mood(c: Contract, delta: number): void {
 }
 
 // Is what the mail was about over?
-function settled(state: GameState, m: Mail): boolean {
-  const mine = serversOf(state, m.contractId);
+function settled(owned: Owned, m: Mail): boolean {
+  const mine = serversOf(owned, m.contractId);
   if (m.topic === "slow") return !mine.some((x) => x.hot);
   return !mine.some((x) => x.server.id === m.serverId && broken(x.server));
 }
 
 export function stepMails(state: GameState): void {
   const contracts = new Map(state.contracts.map((c) => [c.id, c]));
+  const owned = serversByContract(state); // mails never change who holds what
   state.mails = state.mails.filter((m) => {
     const c = contracts.get(m.contractId);
     if (!c) return false;
-    if (m.handled) return !settled(state, m);
+    if (m.handled) return !settled(owned, m);
     if (state.minute < m.sentAt + MAILS.deadlineMinutes) return true;
     mood(c, m.real ? MAILS.ignore.real : MAILS.ignore.false);
     changeRep(state, MAILS.repIgnored, "ignored", c.client);
@@ -45,7 +46,7 @@ export function stepMails(state: GameState): void {
 
   for (const c of state.contracts) {
     if (state.minute <= c.signedAt + CONTRACTS.graceMinutes) continue;
-    const mine = serversOf(state, c.id);
+    const mine = serversOf(owned, c.id);
     const mails = state.mails.filter((m) => m.contractId === c.id);
     // every breakdown gets written about, again if the first mail was let slide
     for (const { server } of mine) {
@@ -81,7 +82,7 @@ export function replyMail(state: GameState, mailId: number, answer: Answer): Ref
   if (answer === "deny") changeRep(state, m.real ? MAILS.repCaught : MAILS.repFirm, m.real ? "caught" : "firm", c.client);
   pushLog(state, delta > 0 ? "mail-good" : "mail-bad", c.id, c.client);
   // anything but a denial on a real problem stays on the list until it is fixed
-  if (answer !== "deny" && m.real && !settled(state, m)) m.handled = true;
+  if (answer !== "deny" && m.real && !settled(serversByContract(state), m)) m.handled = true;
   else state.mails = state.mails.filter((x) => x !== m);
   return null;
 }

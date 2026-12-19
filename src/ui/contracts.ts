@@ -1,7 +1,7 @@
 import { fmtClock, fmtEur, fmtEurRate, fmtKw, t } from "../i18n";
 import { CONTRACTS } from "../data/contracts";
 import { SATISFACTION } from "../data/faults";
-import { contractStatus, offerEstimate } from "../sim/contracts";
+import { contractStatus, offerEstimate, serversByContract } from "../sim/contracts";
 import type { Contract, GameState, Offer } from "../sim/state";
 import { el, row } from "./dom";
 
@@ -47,10 +47,10 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
   return card;
 }
 
-function contractCard(state: GameState, c: Contract): HTMLElement {
+function contractCard(state: GameState, c: Contract, owned: ReturnType<typeof serversByContract>): HTMLElement {
   const top = el("div", "chead");
   top.append(el("span", "hi", c.client), el("span", "cno", `#${c.no}`));
-  const st = contractStatus(state, c);
+  const st = contractStatus(state, c, owned.get(c.id) ?? []);
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
   const [label, cls] = c.late
     ? [t("contract.late"), "alert"]
@@ -110,7 +110,8 @@ export function mountContracts(
       contracts.append(el("h2", "dim", `${t("panel.contracts")} (${state.contracts.length})`));
       if (state.contracts.length === 0) contracts.append(el("p", "dim", t("contract.none")));
       // newest first: the one just signed is the one the player looks for
-      for (const c of [...state.contracts].reverse()) contracts.append(contractCard(state, c));
+      const owned = serversByContract(state);
+      for (const c of [...state.contracts].reverse()) contracts.append(contractCard(state, c, owned));
       next.append(offers, contracts);
       if (next.innerHTML === last) return;
       last = next.innerHTML;

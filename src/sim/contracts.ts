@@ -60,6 +60,27 @@ function allServers(state: GameState): { server: Server; rack: Rack }[] {
   return out;
 }
 
+type Placed = { server: Server; rack: Rack };
+
+// Every server under contract, by contract id: one pass over the site instead
+// of one per contract, which grew with the square of the site.
+export function serversByContract(state: GameState): Map<number, Placed[]> {
+  const out = new Map<number, Placed[]>();
+  for (const room of state.site.rooms) {
+    for (const rack of room.racks) {
+      for (const server of rack.servers) {
+        if (server.contractId === null) continue;
+        const list = out.get(server.contractId);
+        if (list) list.push({ server, rack });
+        else out.set(server.contractId, [{ server, rack }]);
+      }
+    }
+  }
+  return out;
+}
+
+const serversOf = (state: GameState, c: Contract): Placed[] => serversByContract(state).get(c.id) ?? [];
+
 export interface Estimate {
   kw: number; // power (and heat) the servers add
   missing: number; // servers to buy, after using the free ones
@@ -81,9 +102,13 @@ export function offerEstimate(state: GameState, o: Offer): Estimate {
 // Gives each contract free servers of its kind until it has what it asked for.
 function assign(state: GameState): void {
   const servers = allServers(state);
+  // an assignment only ever hands free servers to the contract being served,
+  // so what the others hold is still right when their turn comes
+  const owned = serversByContract(state);
   for (const c of state.contracts) {
-    const mine = servers.filter((x) => x.server.contractId === c.id);
+    const mine = owned.get(c.id) ?? [];
     let have = mine.length;
+    if (have >= c.count) continue;
     // tidy first: racks already holding the contract, then those with the most free of its kind
     const free = new Map<Rack, number>();
     for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null && linkOf(x.rack) !== null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
@@ -125,13 +150,12 @@ export interface ContractStatus {
 }
 
 // Gathered: every server is there, in no more racks than their size calls for.
-export function isTidy(state: GameState, c: Contract): boolean {
-  const mine = allServers(state).filter((x) => x.server.contractId === c.id);
+export function isTidy(state: GameState, c: Contract, mine = serversOf(state, c)): boolean {
   return mine.length === c.count && new Set(mine.map((x) => x.rack.id)).size <= Math.ceil((c.count * SERVERS[c.kind].u) / RACK.u);
 }
 
-export function contractStatus(state: GameState, c: Contract): ContractStatus {
-  const mine = allServers(state).filter((x) => x.server.contractId === c.id);
+// mine: the contract's servers, when the caller already has them.
+export function contractStatus(state: GameState, c: Contract, mine = serversOf(state, c)): ContractStatus {
   const silenced = silencedSince(state, c.id); // a power cut or an attack
   const plugged = (x: { rack: Rack }) => linkOf(x.rack) !== null;
   const working = silenced === null ? mine.filter((x) => !x.server.fault && plugged(x)) : [];
@@ -149,7 +173,7 @@ export function contractStatus(state: GameState, c: Contract): ContractStatus {
   const per = c.perHour / c.count;
   const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
   const missing = inGrace ? 0 : c.count - mine.length;
-  const tidy = isTidy(state, c);
+  const tidy = isTidy(state, c, mine);
   const bonus = tidy && c.count > 1 ? 1 + CONTRACTS.tidyBonus : 1;
   return {
     assigned: mine.length,
@@ -164,8 +188,8 @@ export function contractStatus(state: GameState, c: Contract): ContractStatus {
 }
 
 // Frees a contract's servers and drops it.
-function close(state: GameState, c: Contract): void {
-  for (const x of allServers(state)) if (x.server.contractId === c.id) x.server.contractId = null;
+function close(state: GameState, c: Contract, mine = serversOf(state, c)): void {
+  for (const x of mine) x.server.contractId = null;
   state.contracts.splice(state.contracts.indexOf(c), 1);
 }
 
@@ -200,8 +224,9 @@ export function haggle(state: GameState, id: number): void {
 export function netPerHour(state: GameState): number {
   const elec = powered(state) ? usedKw(state.site) * CONFIG.kwhPrice : 0;
   let net = -elec - upkeepPerHour(state) - rentPerHour(state);
+  const owned = serversByContract(state);
   for (const c of state.contracts) {
-    const st = contractStatus(state, c);
+    const st = contractStatus(state, c, owned.get(c.id) ?? []);
     net += st.perHourNow - st.penaltyPerHour;
   }
   return net;
@@ -220,8 +245,11 @@ export function stepContracts(state: GameState): void {
   state.cash -= rentPerHour(state) / 60;
   const R = CONTRACTS.rep;
   const S = SATISFACTION;
+  // closing a contract frees only its own servers: the others' lists stay right
+  const owned = serversByContract(state);
   for (const c of [...state.contracts]) {
-    const st = contractStatus(state, c);
+    const mine = owned.get(c.id) ?? [];
+    const st = contractStatus(state, c, mine);
     const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
     const missing = inGrace ? 0 : c.count - st.assigned;
     state.cash += (st.perHourNow - st.penaltyPerHour) / 60;
@@ -251,12 +279,12 @@ export function stepContracts(state: GameState): void {
     if (good) changeRep(state, R.perHealthyContractHour / 60, "good", c.client);
 
     if (c.satisfaction < S.leaveBelow) {
-      close(state, c);
+      close(state, c, mine);
       state.cash -= c.perHour * CONTRACTS.breachHours;
       changeRep(state, S.repLeft, "lost", c.client);
       pushLog(state, "contract-lost", c.perHour * CONTRACTS.breachHours, c.client);
     } else if (state.minute >= c.endsAt) {
-      close(state, c);
+      close(state, c, mine);
       const rep = c.satisfaction >= S.happy ? S.repHappy : c.satisfaction >= S.unhappy ? S.repOk : S.repUnhappy;
       changeRep(state, rep, rep > 0 ? "done" : "done-bad", c.client);
       if (c.satisfaction >= S.happy) state.stats.happyEnds += 1;

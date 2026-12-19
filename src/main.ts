@@ -20,7 +20,7 @@ import { connect, moveInRack, upgradeSwitch } from "./sim/network";
 import { airing, filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect } from "./sim/geometry";
-import { isTidy } from "./sim/contracts";
+import { isTidy, serversByContract } from "./sim/contracts";
 import { actionsFor, type Action, type ActionSet, switchActions } from "./ui/actions";
 import { showFirstHelp } from "./ui/firsthelp";
 import { deserialize, serialize } from "./sim/save";
@@ -644,8 +644,9 @@ let last = performance.now();
 let uiTimer = 0;
 // What the floor shows about each contract.
 function clientMarks(now: number): Clients {
+  const owned = serversByContract(state);
   return new Map(state.contracts.map((c) => {
-    const grouped = c.count > 1 ? isTidy(state, c) : undefined;
+    const grouped = c.count > 1 ? isTidy(state, c, owned.get(c.id) ?? []) : undefined;
     if (!grouped) tidySince.delete(c.id);
     else if (!tidySince.has(c.id)) tidySince.set(c.id, now);
     const flash = grouped ? Math.max(0, 1 - (now - tidySince.get(c.id)!) / TIDY_FLASH_MS) : 0;
