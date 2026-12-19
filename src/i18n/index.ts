@@ -22,6 +22,8 @@ function makeFormats(l: Lang) {
     eur: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 0 }),
     eurRate: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     kw: new Intl.NumberFormat(loc, { maximumFractionDigits: 2 }),
+    num: new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }),
+    delta: new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     temp: new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
     pct: new Intl.NumberFormat(loc, { style: "percent", maximumFractionDigits: 0 }),
   };
@@ -86,6 +88,16 @@ export function fmtEur(v: number): string {
 // A cost or income per game hour, with cents.
 export function fmtEurRate(v: number): string {
   return `${fmt.eurRate.format(v)}${DICTS[lang]["unit.perHour"]}`;
+}
+
+// Latency, throughput: at most one decimal.
+export function fmtNum(v: number): string {
+  return fmt.num.format(v);
+}
+
+// Reputation moves: always one decimal.
+export function fmtDelta(v: number): string {
+  return fmt.delta.format(v);
 }
 
 export function fmtKw(v: number): string {

@@ -5,7 +5,7 @@ import { NET } from "../data/network";
 import { latencyMs, linkCapacity, linkOf, portsOf, portsUsed, uplinkCapacity, cableGbps, uplinkGbps } from "../sim/network";
 import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK, SERVERS } from "../data/equipment";
-import { fmtEur, fmtEurRate, fmtKw, fmtTemp, t } from "../i18n";
+import { fmtEur, fmtEurRate, fmtKw, fmtNum, fmtTemp, t } from "../i18n";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rentPerHour } from "../sim/contracts";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
@@ -52,20 +52,26 @@ function investments(state: GameState): HTMLElement {
     const box = el("div", `upg${c.locked ? " locked" : c.owned ? " owned" : ""}`);
     const head = el("div", "upg-head");
     head.append(el("span", "hi", c.name), el("span", "cold", c.owned));
-    box.append(head, el("p", "dim", c.help));
-    if (c.lockedPrice !== undefined && c.locked) box.append(row(t("card.price"), fmtEur(c.lockedPrice), "dim"));
-    if (c.perHour !== undefined) box.append(row(t("upg.perHour"), fmtEurRate(c.perHour), "heat"));
-    if (c.locked) box.append(el("div", "upg-lock", c.locked));
-    else if (c.buttons?.length) {
-      const actions = el("div", "upg-actions");
-      actions.append(...c.buttons);
-      box.append(actions);
+    box.append(head);
+    if (c.locked) {
+      // compact: name, price to save for, condition; the rest on hover
+      if (c.lockedPrice !== undefined) head.append(el("span", "dim", fmtEur(c.lockedPrice)));
+      box.title = c.perHour === undefined ? c.help : `${c.help}\n${t("upg.perHour")} ${fmtEurRate(c.perHour)}`;
+      box.append(el("div", "upg-lock", c.locked));
+    } else {
+      box.append(el("p", "dim", c.help));
+      if (c.perHour !== undefined) box.append(row(t("upg.perHour"), fmtEurRate(c.perHour), "hi"));
+      if (c.buttons?.length) {
+        const actions = el("div", "upg-actions");
+        actions.append(...c.buttons);
+        box.append(actions);
+      }
     }
     s.append(box);
   };
 
   const upkeep = upkeepPerHour(state);
-  if (upkeep > 0) s.append(row(t("upg.upkeep"), fmtEurRate(upkeep), "heat"));
+  if (upkeep > 0) s.append(row(t("upg.upkeep"), fmtEurRate(upkeep), "hi"));
   const u = UPGRADES;
   const dogs = state.site.rooms.reduce((n, room) => n + room.racks.filter((r) => r.watchdog).length, 0);
   const count = (n: number) => (n > 0 ? `× ${n}` : "");
@@ -77,7 +83,7 @@ function investments(state: GameState): HTMLElement {
   });
   card({
     name: t("upg.watchdog"), owned: count(dogs), help: `${t("upg.watchdogHelp")} ${fmtEur(u.watchdog.price)}.`, perHour: u.watchdog.perHour,
-    locked: lock(u.watchdog.unlock, true),
+    locked: lock(u.watchdog.unlock, true), lockedPrice: u.watchdog.price,
   });
   card({
     name: t("upg.spares"), owned: count(state.spares), help: t("upg.sparesHelp"),
@@ -115,10 +121,10 @@ function summary(state: GameState, room: Room): HTMLElement {
     row(t("item.storage.name"), String(sum.servers.storage), "storage"),
     row(t("item.gpu.name"), String(sum.servers.gpu), "gpu"),
     row(t("room.clims"), String(sum.clims)),
-    row(t("room.cooling"), `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`, "cold"),
+    row(t("room.cooling"), `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`),
     row(t("top.power"), `${fmtKw(sum.usedKw)} / ${fmtKw(sum.capKw)}`),
     row(t("card.elec"), fmtEurRate(sum.elecPerHour)),
-    row(t("room.rent"), rentPerHour(state) > 0 ? fmtEurRate(rentPerHour(state)) : t("room.rentFree"), rentPerHour(state) > 0 ? "heat" : "dim"),
+    row(t("room.rent"), rentPerHour(state) > 0 ? fmtEurRate(rentPerHour(state)) : t("room.rentFree"), rentPerHour(state) > 0 ? "hi" : "dim"),
   );
   return s;
 }
@@ -139,7 +145,7 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     el("p", "desc", t(itemKeys("rack").desc)),
     row(t("card.u"), `${used}U / ${RACK.u}U`),
     row(t("card.kw"), fmtKw(kw)),
-    row(t("card.heat"), fmtKw(kw), kw > 0 ? "heat" : "hi"),
+    row(t("card.heat"), fmtKw(kw)),
     row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "hi"),
     row(t("card.state"), t(hot ? "card.throttled" : warm ? "card.warm" : "card.ok"), hot ? "alert" : warm ? "heat" : "cold"),
     row(t("card.link"), linkName(room, rack), linkOf(rack) === null ? "alert" : "hi"),
@@ -173,7 +179,7 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
       const ms = latencyMs(room, rack, s.id);
       const net = el("div", "unet");
       const late = c?.maxMs !== undefined && ms > c.maxMs;
-      net.append(el("span", late ? "alert" : "dim", `${Math.round(ms * 10) / 10} ms${c?.maxMs !== undefined ? ` / ${c.maxMs}` : ""}`));
+      net.append(el("span", late ? "alert" : "dim", `${fmtNum(ms)} ms${c?.maxMs !== undefined ? ` / ${c.maxMs}` : ""}`));
       for (const [by, arrow, label] of [[1, "▲", "card.up"], [-1, "▼", "card.down"]] as const) {
         const m = el("button", "shift", arrow);
         m.type = "button";
@@ -198,7 +204,7 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
   return out;
 }
 
-const fmtLoad = (used: number, cap: number) => `${Math.round(used * 10) / 10} / ${cap} Gbit/s`;
+const fmtLoad = (used: number, cap: number) => `${fmtNum(used)} / ${cap} Gbit/s`;
 
 function linkName(room: Room, rack: Rack): string {
   const link = linkOf(rack);
@@ -237,7 +243,7 @@ function climCard(clim: Clim): HTMLElement[] {
     ...(clim.fault ? [el("div", "alert", t("fault.clim"))] : []),
     el("div", "hi", t(itemKeys("clim").name)),
     el("p", "desc", t(itemKeys("clim").desc)),
-    row(t("card.removed"), `${fmtKw(clim.removedKw)} / ${fmtKw(CLIM.coolKw)}`, "cold"),
+    row(t("card.removed"), `${fmtKw(clim.removedKw)} / ${fmtKw(CLIM.coolKw)}`),
     row(t("card.range"), `${CLIM.range} ${t("unit.dots")}`),
     row(t("card.kw"), fmtKw(CLIM.kw)),
     row(t("card.elec"), fmtEurRate(CLIM.kw * CONFIG.kwhPrice)),

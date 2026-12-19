@@ -5,7 +5,7 @@ export const PALETTE = {
   line2: "#2f332a",
   txt: "#c3c7cd",
   hi: "#e6e8eb",
-  dim: "#6b7079",
+  dim: "#7b808a",
   cold: "#6fb5a8",
   heat: "#d9a648",
   alert: "#e0574f",

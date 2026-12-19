@@ -18,16 +18,16 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
     head(o.client, o.kind, o.count),
     row(t("offer.pays"), fmtEurRate(o.perHour), "cold"),
     row(t("offer.days"), `${o.days} ${t("offer.dayUnit")}`),
-    row(t("card.kw"), `+${fmtKw(e.kw)}`, "heat"),
+    row(t("card.kw"), `+${fmtKw(e.kw)}`),
     row(t("offer.need"), e.missing > 0 ? `${e.missing} · ${fmtEur(e.buyCost)}` : "0", e.missing > 0 ? "heat" : "hi"),
     row(t("offer.margin"), fmtEurRate(e.marginPerHour)),
   );
-  if (o.sla) card.append(row(t("contract.level"), t("contract.sla"), "heat"), el("p", "dim", t("contract.slaNote")));
+  if (o.sla) card.append(row(t("contract.level"), t("contract.sla")), el("p", "dim", t("contract.slaNote")));
   // what it brings in over its whole length, once the servers to buy are paid
   const profit = e.marginPerHour * o.days * 24 - e.buyCost;
   card.append(row(t("offer.profit"), fmtEur(profit), profit >= 0 ? "cold" : "alert"));
   if (e.paybackHours !== null) card.append(row(t("offer.payback"), `${Math.ceil(e.paybackHours)} h`));
-  if (o.maxMs !== undefined) card.append(row(t("offer.latency"), `≤ ${o.maxMs} ms`, "heat"));
+  if (o.maxMs !== undefined) card.append(row(t("offer.latency"), `≤ ${o.maxMs} ms`));
   card.append(row(t("offer.expires"), fmtClock(o.expiresAt), "dim"));
   const actions = el("div", "cactions");
   const sign = el("button", "sign", t("offer.sign"));
@@ -62,6 +62,7 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
           ? [t("contract.slow"), "heat"]
         : [t("contract.ok"), "cold"];
   const card = el("div", `ccard${c.late ? " late" : ""}`);
+  card.dataset.led = cls;
   if (c.maxMs !== undefined) card.append(row(t("offer.latency"), `≤ ${c.maxMs} ms`, st.slow > 0 ? "heat" : "hi"));
   card.append(
     top,
@@ -71,7 +72,7 @@ function contractCard(state: GameState, c: Contract): HTMLElement {
     row(t("card.earns"), fmtEurRate(st.perHourNow), "cold"),
     row(t("contract.satisfaction"), `${Math.round(c.satisfaction)} %`, c.satisfaction >= SATISFACTION.happy ? "cold" : c.satisfaction >= SATISFACTION.unhappy ? "heat" : "alert"),
   );
-  if (c.sla) card.append(row(t("contract.level"), t("contract.sla"), "heat"));
+  if (c.sla) card.append(row(t("contract.level"), t("contract.sla")));
   if (state.monitoring && st.down > 0) card.append(row(t("contract.down"), String(st.down), "alert"));
   if (c.count > 1) card.append(row(t("contract.layout"), t(st.tidy ? "contract.tidy" : "contract.scattered"), st.tidy ? "cold" : "heat"));
 

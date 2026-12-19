@@ -2,7 +2,7 @@ import { shielded } from "../sim/events";
 import { EVENTS } from "../data/events";
 import { MAILS } from "../data/mails";
 import { hasSpare } from "../sim/contracts";
-import { fmtClock, fmtEur, fmtPct, t } from "../i18n";
+import { fmtClock, fmtDelta, fmtEur, fmtPct, t } from "../i18n";
 import { creditPrice, type Answer } from "../sim/mails";
 import type { Clim, Contract, GameEvent, GameState, Mail } from "../sim/state";
 import { probe } from "../sim/upgrades";
@@ -39,7 +39,9 @@ function mailCard(state: GameState, m: Mail, c: Contract): HTMLElement {
 // The room's own sensor: the only breakdown nobody has to guess.
 function climCard(clim: Clim): HTMLElement {
   const box = el("div", "ccard late");
-  box.append(el("div", "chead", t("msg.sensor")), el("p", "msg", t("msg.clim")));
+  const head = el("div", "chead");
+  head.append(el("span", "", t("msg.sensor")));
+  box.append(head, el("p", "msg", t("msg.clim")));
   if (clim.fault!.until !== null) box.append(row(t("fault.repairing"), fmtClock(clim.fault!.until), "cold"));
   return box;
 }
@@ -48,7 +50,9 @@ function climCard(clim: Clim): HTMLElement {
 function eventCard(state: GameState, e: GameEvent): HTMLElement {
   const box = el("div", "ccard late");
   const client = state.contracts.find((c) => c.id === e.contractId);
-  box.append(el("div", "chead", t(`event.${e.kind}`)), el("p", "msg", t(`event.${e.kind}.text`)));
+  const head = el("div", "chead");
+  head.append(el("span", "", t(`event.${e.kind}`)));
+  box.append(head, el("p", "msg", t(`event.${e.kind}.text`)));
   if (client) box.append(row(t("card.client"), `${client.client} #${client.no}`));
   box.append(state.minute < e.startsAt ? row(t("event.starts"), fmtClock(e.startsAt), "heat") : row(t("event.ends"), fmtClock(e.endsAt), "dim"));
   if (e.kind === "powercut") {
@@ -120,7 +124,7 @@ export function reputationSection(state: GameState): HTMLElement {
   if (moves.length === 0) s.append(el("p", "dim", t("rep.none")));
   for (const e of moves.reverse().slice(0, 4)) {
     const up = e.delta > 0;
-    const amount = `${up ? "+" : "−"}${Math.abs(e.delta).toFixed(1)}`;
+    const amount = `${up ? "+" : "−"}${fmtDelta(Math.abs(e.delta))}`;
     s.append(row(`${e.client} · ${t(`rep.${e.cause}`)}`, amount, up ? "cold" : "alert"));
   }
   return s;
