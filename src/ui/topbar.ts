@@ -30,6 +30,7 @@ export function mountTopbar(
   onSpeed: (speed: number) => void,
   onMenu: () => void,
   onMarket: () => void,
+  onTeam: () => void,
 ): { update(speed: number): void } {
   const menu = el("button", "menubtn", t("top.menu"));
   menu.type = "button";
@@ -70,7 +71,16 @@ export function mountTopbar(
   const market = el("span", "market-earn");
   marketStat.append(marketIcon, marketText, market);
   marketStat.addEventListener("click", onMarket);
-  root.append(marketStat);
+  // the team, beside it
+  const teamBtn = el("button", "market-btn team-btn");
+  teamBtn.type = "button";
+  const teamIcon = el("span", "market-icon");
+  teamIcon.innerHTML = ICONS.team;
+  const teamCount = el("span", "market-earn");
+  teamBtn.append(teamIcon, el("span", "market-label", t("top.teamBtn")), teamCount);
+  teamBtn.title = t("top.teamHelp");
+  teamBtn.addEventListener("click", onTeam);
+  root.append(teamBtn, marketStat);
 
   return {
     update(speed: number) {
@@ -98,6 +108,7 @@ export function mountTopbar(
       market.textContent = mining > 0 ? `+${fmtEurRate(mining)}` : "";
       marketStat.classList.toggle("earning", mining > 0);
       marketStat.title = t("top.marketHelp", { earned: fmtEur(s.stats.computeEarned) });
+      teamCount.textContent = s.staff.length > 0 ? String(s.staff.length) : "";
     },
   };
 }

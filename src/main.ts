@@ -358,6 +358,7 @@ function mountUi(): void {
       renderMenu();
     },
     () => showMarket(),
+    () => showTeam(),
   );
   left = mountLeftPanel(
     document.getElementById("left")!,

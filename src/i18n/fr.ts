@@ -467,6 +467,8 @@ export const fr = {
   "team.more": "voir d'autres profils",
   "team.noteMonitoring": "la supervision est active : le support répond toujours juste.",
   "team.noteNoMonitoring": "sans supervision, le support devine si le client a raison : prends quelqu'un de fiable, ou achète la supervision.",
+  "top.teamBtn": "équipe",
+  "top.teamHelp": "clique pour voir ton équipe et recruter des techniciens ou du support client.",
 } as const;
 
 export type Key = keyof typeof fr;

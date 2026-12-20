@@ -441,6 +441,9 @@ h2 { margin: 0 0 8px; font: inherit; }
 #top .market-btn:hover, #top .market-btn:focus-visible { background: color-mix(in srgb, var(--gold) 20%, transparent); border-color: var(--gold); outline: none; }
 #top .market-icon { display: flex; }
 #top .market-earn { color: var(--cold); }
+#top .team-btn { color: var(--cold); background: color-mix(in srgb, var(--cold) 10%, transparent); border-color: color-mix(in srgb, var(--cold) 45%, transparent); }
+#top .team-btn:hover, #top .team-btn:focus-visible { background: color-mix(in srgb, var(--cold) 20%, transparent); border-color: var(--cold); }
+#top .team-btn + .market-btn { margin-left: 0; }
 #top .market-earn:empty { display: none; }
 #top .top-stats { flex: 1; min-width: 0; display: flex; align-items: center; gap: inherit; overflow: hidden; }
 @media (max-width: 1100px) { #top, #top .top-stats { gap: 7px; } #top { padding: 0 8px; } #top .top-stats { gap: 6px; } #top .market-label { display: none; } #top .market-btn { padding: 3px 8px; } }

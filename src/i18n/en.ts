@@ -469,4 +469,6 @@ export const en: Record<Key, string> = {
   "team.more": "see other profiles",
   "team.noteMonitoring": "monitoring is on: support always answers right.",
   "team.noteNoMonitoring": "without monitoring, support guesses whether the client is right: pick someone reliable, or buy monitoring.",
+  "top.teamBtn": "team",
+  "top.teamHelp": "click to see your team and hire technicians or customer support.",
 };
