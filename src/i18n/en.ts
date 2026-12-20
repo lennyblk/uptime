@@ -559,5 +559,12 @@ export const en: Record<Key, string> = {
   "ai.launchFirst": "launch an AI first",
   "ai.tabOverview": "markets",
   "ai.tabRacks": "racks",
-  "ai.racksWhy": "the free servers of a rack given to an AI serve it. a rack serves one AI, or mines, never both. hover a button to see how many seats it brings.",
+  "ai.needNums": "{cap} seats · {want} interested",
+  "ai.auto": "share out automatically",
+  "ai.autoWhy": "gives each AI the racks that serve it best, enough for everyone interested plus a margin, as long as that pays more than mining. the other racks mine.",
+  "ai.select": "select:",
+  "ai.selAll": "all",
+  "ai.selNone": "none",
+  "ai.selected": "{n} rack(s) selected",
+  "ai.free": "free up",
 };

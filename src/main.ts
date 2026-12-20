@@ -22,11 +22,11 @@ import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewa
 import { fire, hire, refreshRecruits } from "./sim/staff";
 import { openTeam } from "./ui/team";
 import { openAi } from "./ui/ai";
-import { launchAi, setAi, setAiPrice, trainAi } from "./sim/ai";
+import { applyAiPlan, autoAssign, launchAi, setAi, setAiPrice, trainAi } from "./sim/ai";
 import { openUpgrades } from "./ui/upgradeswin";
 import { rackRect, type Rect } from "./sim/geometry";
 import { isTidy, serversByContract } from "./sim/contracts";
-import { coinOf, setCompute } from "./sim/compute";
+import { bestCoin, coinOf, setCompute } from "./sim/compute";
 import type { CoinId } from "./data/compute";
 import { openMarket } from "./ui/market";
 import { inside, openRackWindow, type RackOp } from "./ui/rackwin";
@@ -326,6 +326,15 @@ function showAi(productId?: number): void {
     price(id, p) { const x = product(id); if (x) setAiPrice(x, p); refresh(); },
     train(id) { const x = product(id); const r = x ? trainAi(state, x) : null; if (r) pushLog(state, r); refresh(); },
     rack(id, to) { const r = room.racks.find((x) => x.id === id); if (r) setAi(r, to); refresh(); },
+    assign(ids, to) {
+      for (const r of state.site.rooms.flatMap((x) => x.racks).filter((x) => ids.includes(x.id))) {
+        if (to === "mine") { setAi(r, null); setCompute(state, r, true, bestCoin(state, r)); }
+        else if (to === null) { setAi(r, null); setCompute(state, r, false); }
+        else setAi(r, to);
+      }
+      refresh();
+    },
+    auto() { applyAiPlan(state, autoAssign(state)); refresh(); },
   }, () => { aiWin = null; }, productId);
 }
 

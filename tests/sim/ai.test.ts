@@ -144,3 +144,38 @@ test("the services survive a save; an old running platform becomes a chat assist
   expect(back.site.rooms[0]!.racks[0]!.ai).toBe(only!.id);
   expect(back.nextId).toBe(only!.id + 1);
 });
+
+test("auto assignment gives each service the seats its market needs, from the best racks, and the rest mines", async () => {
+  const { autoAssign, AUTO_MARGIN } = await import("../../src/sim/ai");
+  const s = game(0);
+  const room = s.site.rooms[0]!;
+  // four racks: three of free GPUs, one of free web servers
+  room.racks = [];
+  for (let k = 0; k < 4; k++) {
+    placeRack(s, room, 20 + k * 8, 20);
+    const r = room.racks[k]!;
+    for (let i = 0; i < 2; i++) addServer(s, room, 21 + k * 8, 21, k === 3 ? "web" : "gpu");
+    r.link = 0;
+  }
+  room.racks[0]!.servers.push(...Array.from({ length: AI.unlock }, (_, i) => ({ id: 900 + i, kind: "web" as const, contractId: 999 })));
+  const llm = launch(s, "llm");
+  const voice = launch(s, "voice");
+  // mining worth nothing: every seat needed is worth a rack
+  for (const c of Object.values(s.market.coins)) c.price = 0.001;
+  const plan = autoAssign(s);
+  expect(plan).toHaveLength(4);
+  for (const { rackId, productId } of plan) setAi(room.racks.find((r) => r.id === rackId)!, productId);
+  // enough seats for each market with its margin, not wildly more
+  for (const p of [llm, voice]) {
+    expect(aiCapacity(s, p), p.kind).toBeGreaterThanOrEqual(aiDemand(s, p) * AUTO_MARGIN * 0.99);
+  }
+  // a rack left over mines instead (plans say null for it)
+  const used = plan.filter((x) => x.productId !== null).length;
+  expect(used).toBeLessThanOrEqual(4);
+  // when mining pays more than the last few seats, those racks mine
+  for (const c of Object.values(s.market.coins)) c.price = 1e6;
+  expect(autoAssign(s).every((x) => x.productId === null)).toBe(true);
+  // nothing to serve: every rack is left to mining
+  s.ai.products = [];
+  expect(autoAssign(s).every((x) => x.productId === null)).toBe(true);
+});

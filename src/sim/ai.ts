@@ -1,5 +1,7 @@
 import { AI, AI_MARKETS, AI_NAME_HEADS, AI_NAME_TAILS, type AiKind, type AiPrice } from "../data/ai";
 import { CONTRACTS } from "../data/contracts";
+import { COIN_IDS } from "../data/compute";
+import { bestCoin, computeEstimate, setCompute } from "./compute";
 import { NET } from "../data/network";
 import type { Refusal } from "./actions";
 import { powered } from "./events";
@@ -128,4 +130,52 @@ function stepProduct(state: GameState, p: AiProduct): void {
 
 export function stepAi(state: GameState): void {
   for (const p of state.ai.products) stepProduct(state, p);
+}
+
+// A plan for the racks with free servers: each service gets seats for its
+// market and a margin, from the racks that serve it best, as long as that pays
+// more than mining them; every other rack mines. Racks under contract only,
+// or unplugged, are left alone.
+export const AUTO_MARGIN = 1.15;
+export function autoAssign(state: GameState): { rackId: number; productId: number | null }[] {
+  const products = state.ai.products;
+  const racks = racksOf(state).filter((r) => linkOf(r) !== null && r.servers.some((s) => s.contractId === null));
+  const need = new Map(products.map((p) => [p.id, aiDemand(state, p) * AUTO_MARGIN * (p.training ? 1 / (1 - AI.trainingTakes) : 1)]));
+  const plan = new Map<number, number | null>(racks.map((r) => [r.id, null]));
+  const value = (r: Rack, p: AiProduct) => Math.min(rackAiCapacity(state, r, p.kind), need.get(p.id)!) * perUserHour(p.kind, p.price);
+  // biggest racks first, so a few racks do the work
+  const left = [...racks];
+  while (left.length > 0) {
+    let best: { i: number; p: AiProduct; v: number } | null = null;
+    left.forEach((r, i) => {
+      for (const p of products) {
+        const v = value(r, p);
+        if (v > 0 && (!best || v > best.v)) best = { i, p, v };
+      }
+    });
+    if (!best) break;
+    const { i, p, v } = best as { i: number; p: AiProduct; v: number };
+    const r = left[i]!;
+    left.splice(i, 1);
+    if (v <= mineValue(state, r)) continue;
+    plan.set(r.id, p.id);
+    need.set(p.id, need.get(p.id)! - rackAiCapacity(state, r, p.kind));
+  }
+  return racks.map((r) => ({ rackId: r.id, productId: plan.get(r.id) ?? null }));
+}
+
+// What a rack would earn mining its best coin, to weigh against serving.
+function mineValue(state: GameState, r: Rack): number {
+  return Math.max(0, ...COIN_IDS.map((id) => computeEstimate(state, r, id)));
+}
+
+// Carries out a plan: racks for a service serve it, the others mine their best coin.
+export function applyAiPlan(state: GameState, plan: { rackId: number; productId: number | null }[]): void {
+  const racks = racksOf(state);
+  for (const { rackId, productId } of plan) {
+    const r = racks.find((x) => x.id === rackId);
+    if (!r) continue;
+    if (productId !== null) setAi(r, productId);
+    else if (!r.compute) { setAi(r, null); setCompute(state, r, true, bestCoin(state, r)); }
+  }
 }

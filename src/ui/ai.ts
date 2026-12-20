@@ -15,6 +15,8 @@ export interface AiActions {
   price(id: number, p: AiPrice): void;
   train(id: number): void;
   rack(rackId: number, productId: number | null): void;
+  assign(rackIds: number[], to: number | "mine" | null): void; // null: neither serve nor mine
+  auto(): void;
 }
 
 const KINDS: ServerKind[] = ["web", "storage", "gpu"];
@@ -112,6 +114,7 @@ export function openAi(getState: () => GameState, actions: AiActions, onClose: (
   const onKey = (e: KeyboardEvent) => { if (e.code === "Escape") { e.stopPropagation(); close(); } };
   window.addEventListener("keydown", onKey, true);
 
+  const selected = new Set<number>();
   let key = "";
   let live: (() => void)[] = [];
   let chart: { canvas: HTMLCanvasElement; p: AiProduct } | null = null;
@@ -242,34 +245,77 @@ export function openAi(getState: () => GameState, actions: AiActions, onClose: (
     body.append(cols);
   }
 
+  // Which racks serve what: each AI's need at the top, then pick racks (one by
+  // one or by kind) and send them all at once, or let the game share them out.
   function racks(state: GameState): void {
-    body.append(el("p", "dim ai-why", t("ai.racksWhy")));
-    const list = state.site.rooms.flatMap((r) => r.racks).filter((r) => r.ai !== undefined || free(r).length > 0).sort((a, b) => Number(b.ai !== undefined) - Number(a.ai !== undefined) || a.no - b.no);
-    if (list.length === 0) body.append(el("p", "dim", t("ai.noFree")));
+    const all = state.site.rooms.flatMap((r) => r.racks);
+    const list = all.filter((r) => r.ai !== undefined || free(r).length > 0).sort((a, b) => a.no - b.no);
+    for (const id of [...selected]) if (!list.some((r) => r.id === id)) selected.delete(id);
+    // needs
+    const needs = el("div", "ai-needs");
+    for (const p of state.ai.products) {
+      const card = el("div", "ai-need");
+      const head = el("div", "ai-need-head");
+      const nums = el("span", "dim");
+      head.append(icon(AI_ICON[p.kind], "ai-need-ico"), el("span", "ai", p.name));
+      card.title = t(`ai.kind.${p.kind}` as Key);
+      const bar = el("div", "meter-bar");
+      const fill = el("div", "ai-fill");
+      bar.append(fill);
+      live.push(() => {
+        const s = getState();
+        const cap = aiCapacity(s, p);
+        const want = aiDemand(s, p);
+        nums.textContent = t("ai.needNums", { cap: people(cap), want: people(want) });
+        fill.style.width = `${Math.min(100, want > 0 ? (cap / want) * 100 : 100)}%`;
+        fill.className = cap >= want ? "ai-fill" : "ai-fill short";
+      });
+      card.append(head, bar, nums);
+      needs.append(card);
+    }
+    const auto = button(t("ai.auto"), "ucard-btn ai-btn ai-auto", () => { selected.clear(); actions.auto(); }, state.ai.products.length === 0, t("ai.autoWhy"));
+    const top = el("div", "ai-racks-top");
+    top.append(needs, auto);
+    body.append(top);
+    if (list.length === 0) { body.append(el("p", "dim", t("ai.noFree"))); return; }
+    // selection
+    const bar = el("div", "ai-select");
+    const pick = (label: string, ids: number[]) => button(label, "act", () => { selected.clear(); ids.forEach((id) => selected.add(id)); key = ""; update(); });
+    const has = (k: ServerKind) => list.filter((r) => free(r).some((s) => s.kind === k)).map((r) => r.id);
+    bar.append(el("span", "dim", t("ai.select")),
+      pick(t("ai.selAll"), list.map((r) => r.id)),
+      ...KINDS.filter((k) => has(k).length).map((k) => pick(t(`short.${k}` as Key), has(k))),
+      pick(t("ai.selNone"), []));
+    const send = el("div", "ai-send");
+    const ids = [...selected];
+    const plugged = ids.filter((id) => linkOf(all.find((r) => r.id === id)!) !== null);
+    send.append(el("span", ids.length ? "hi" : "dim", t("ai.selected", { n: ids.length })));
+    for (const p of state.ai.products) send.append(button(`→ ${p.name}`, "act ai-give", () => { selected.clear(); actions.assign(plugged, p.id); }, plugged.length === 0));
+    send.append(
+      button(`→ ${t("ai.mining")}`, "act gold-give", () => { selected.clear(); actions.assign(plugged, "mine"); }, plugged.length === 0),
+      button(t("ai.free"), "act", () => { selected.clear(); actions.assign(ids, null); }, ids.length === 0));
+    if (state.ai.products.length === 0) send.append(el("span", "dim", t("ai.launchFirst")));
+    bar.append(send);
+    body.append(bar);
+    // racks
     const grid = el("div", "ai-racks");
     for (const rack of list) {
       const owner = productOf(state, rack);
-      const line = el("div", `ai-rack${owner ? " on" : ""}`);
-      const top = el("div", "ai-rack-top");
-      const kinds = el("span", "rack-kinds");
+      const on = selected.has(rack.id);
+      const tile = el("button", `ai-rack${owner ? " ai" : rack.compute ? " mine" : ""}${on ? " sel" : ""}`);
+      tile.type = "button";
+      const head = el("div", "ai-rack-top");
+      head.append(el("span", "ai-check", on ? "✓" : ""), el("span", "hi", t("log.rack", { n: rack.no })),
+        owner ? el("span", "chip ai", owner.name) : rack.compute ? el("span", "chip gold", t("ai.mining")) : el("span", "chip dim", t("ai.idle")));
+      const kinds = el("div", "rack-kinds");
       for (const k of KINDS) {
         const n = free(rack).filter((s) => s.kind === k).length;
         if (n) kinds.append(el("span", `chip ${k}`, `${n} ${t(`short.${k}` as Key)}`));
       }
-      const mode = owner ? el("span", "chip ai", owner.name) : rack.compute ? el("span", "chip gold", t("ai.mining")) : el("span", "chip dim", t("ai.idle"));
-      top.append(el("span", "hi", t("log.rack", { n: rack.no })), kinds, mode);
-      const acts = el("div", "ai-rack-acts");
-      const unplugged = linkOf(rack) === null;
-      for (const p of state.ai.products) {
-        if (rack.ai === p.id) continue;
-        const b = button(`→ ${p.name}`, "act ai-give", () => actions.rack(rack.id, p.id), unplugged, unplugged ? t("rack.unplugged") : undefined);
-        live.push(() => { b.title = unplugged ? t("rack.unplugged") : `~${t("ai.capacity", { n: people(rackAiCapacity(getState(), rack, p.kind)) })}`; });
-        acts.append(b);
-      }
-      if (owner) acts.append(button(t("ai.take"), "act", () => actions.rack(rack.id, null)));
-      if (state.ai.products.length === 0) acts.append(el("span", "dim", t("ai.launchFirst")));
-      line.append(top, acts);
-      grid.append(line);
+      if (linkOf(rack) === null) kinds.append(el("span", "alert", t("rack.unplugged")));
+      tile.append(head, kinds);
+      tile.addEventListener("click", () => { if (selected.has(rack.id)) selected.delete(rack.id); else selected.add(rack.id); key = ""; update(); });
+      grid.append(tile);
     }
     body.append(grid);
   }
@@ -280,6 +326,7 @@ export function openAi(getState: () => GameState, actions: AiActions, onClose: (
     const next = JSON.stringify([
       tab, soldServers(state) >= AI.unlock, AI_KINDS.map((k) => canLaunch(state, k)),
       state.ai.products.map((p) => [p.id, p.price, p.level, p.training?.level ?? 0, aiCapacity(state, p) === 0, state.cash >= (AI.levels[p.level]?.price ?? Infinity)]),
+      tab === "racks" ? [...selected].join() : 0,
       tab === "racks" ? state.site.rooms.flatMap((r) => r.racks).map((r) => [r.id, r.ai ?? 0, !!r.compute, free(r).map((s) => s.kind).join(), linkOf(r) !== null]) : 0,
     ]);
     total.textContent = `+${fmtEurRate(state.ai.products.reduce((s, p) => s + productPerHour(state, p), 0))}`;

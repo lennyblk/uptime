@@ -557,7 +557,14 @@ export const fr = {
   "ai.launchFirst": "lance d'abord une IA",
   "ai.tabOverview": "marchés",
   "ai.tabRacks": "baies",
-  "ai.racksWhy": "les serveurs libres d'une baie donnée à une IA la servent. une baie sert une seule IA, ou mine, jamais les deux. passe la souris sur un bouton pour voir combien de places il apporte.",
+  "ai.needNums": "{cap} places · {want} intéressés",
+  "ai.auto": "répartir automatiquement",
+  "ai.autoWhy": "donne à chaque IA les baies qui la servent le mieux, assez pour tous ses intéressés avec une marge, tant que ça rapporte plus que miner. les autres baies minent.",
+  "ai.select": "sélection :",
+  "ai.selAll": "toutes",
+  "ai.selNone": "aucune",
+  "ai.selected": "{n} baie(s) sélectionnée(s)",
+  "ai.free": "libérer",
 } as const;
 
 export type Key = keyof typeof fr;
