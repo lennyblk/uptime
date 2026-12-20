@@ -5,7 +5,8 @@ import { NET } from "../data/network";
 import { climRect, switchRect, contains, overlaps, rackRect, type Rect } from "./geometry";
 import { connect, linkOf, portsUsed } from "./network";
 import { canDraw, rackU } from "./power";
-import type { Clim, GameState, Rack, Refusal, Room, Switch } from "./state";
+import { kwOf, priceOf, serverPrice, setParts } from "./parts";
+import type { Clim, GameState, Rack, Refusal, Room, Server, Switch } from "./state";
 
 export type { Refusal };
 export type ActionResult = { ok: true; id: number } | { ok: false; reason: Refusal };
@@ -190,10 +191,10 @@ export function checkAddServer(state: GameState, room: Room, px: number, py: num
   if (px < 0 || py < 0 || px >= room.w || py >= room.h) return "outside";
   const at = objectAt(room, px, py);
   if (!at || at.kind !== "rack") return "no-rack";
-  const spec = SERVERS[kind];
-  if (rackU(at.rack) + spec.u > RACK.u) return "rack-full";
-  if (!canDraw(state.site, spec.kw)) return "power";
-  if (state.cash < spec.price) return "cash";
+  const parts = state.shop[kind];
+  if (rackU(at.rack) + SERVERS[kind].u > RACK.u) return "rack-full";
+  if (!canDraw(state.site, kwOf(kind, parts))) return "power";
+  if (state.cash < priceOf(kind, parts)) return "cash";
   return null;
 }
 
@@ -202,8 +203,10 @@ export function addServer(state: GameState, room: Room, x: number, y: number, ki
   if (no) return refused(no);
   const rack = (objectAt(room, x, y) as { kind: "rack"; rack: Rack }).rack;
   const id = state.nextId++;
-  rack.servers.push({ id, kind, contractId: null });
-  state.cash -= SERVERS[kind].price;
+  const server: Server = { id, kind, contractId: null };
+  setParts(server, state.shop[kind]);
+  rack.servers.push(server);
+  state.cash -= priceOf(kind, state.shop[kind]);
   return { ok: true, id };
 }
 
@@ -211,7 +214,7 @@ export function removeServer(state: GameState, rack: Rack, serverId: number): bo
   const i = rack.servers.findIndex((s) => s.id === serverId);
   if (i < 0) return false;
   const [s] = rack.servers.splice(i, 1);
-  state.cash += SERVERS[s!.kind].price * CONFIG.refundRatio;
+  state.cash += serverPrice(s!) * CONFIG.refundRatio;
   return true;
 }
 
@@ -226,7 +229,7 @@ export function refundOf(p: Placed): number {
   if (p.kind === "clim") return CLIM.price * CONFIG.refundRatio;
   if (p.kind === "switch") return NET.switch.price * CONFIG.refundRatio;
   let price = RACK.price;
-  for (const s of p.rack.servers) price += SERVERS[s.kind].price;
+  for (const s of p.rack.servers) price += serverPrice(s);
   return price * CONFIG.refundRatio;
 }
 

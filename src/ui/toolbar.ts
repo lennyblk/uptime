@@ -1,4 +1,6 @@
 import { fmtEur, fmtKw, t } from "../i18n";
+import { SERVERS, type ServerKind } from "../data/equipment";
+import { kwOf, priceOf } from "../sim/parts";
 import type { GameState } from "../sim/state";
 import type { Action, ActionSet } from "./actions";
 import { CATALOG, CATEGORIES, itemKeys, type CatalogItem } from "./catalog";
@@ -20,6 +22,7 @@ export function mountToolbar(
 ): { update(tool: Tool, actions: ActionSet | null): void } {
   const toolButtons: { tool: Tool; b: HTMLButtonElement }[] = [];
   const itemButtons: { item: CatalogItem; b: HTMLButtonElement }[] = [];
+  const serverFacts: { kind: ServerKind; el: HTMLElement }[] = [];
 
   const tools = el("div", "group tools");
   for (const [tool, icon, key] of [
@@ -65,7 +68,9 @@ export function mountToolbar(
       const facts = [fmtEur(item.price)];
       if (item.kw > 0) facts.push((item.id === "grid" ? "+" : "") + fmtKw(item.kw));
       if (item.u !== null) facts.push(`${item.u}U`);
-      text.append(el("span", "name", t(itemKeys(item.id).name)), el("span", "dim facts", facts.join(" · ")));
+      const factsEl = el("span", "dim facts", facts.join(" · "));
+      text.append(el("span", "name", t(itemKeys(item.id).name)), factsEl);
+      if (item.category === "servers") serverFacts.push({ kind: item.id as ServerKind, el: factsEl });
       b.append(icon, text);
       b.addEventListener("click", () => {
         if (item.id === "grid") onGrid();
@@ -106,11 +111,18 @@ export function mountToolbar(
         if (b.textContent !== a.label) b.textContent = a.label;
         b.disabled = !!a.disabled;
       });
-      const cash = getState().cash;
+      const state = getState();
+      const cash = state.cash;
+      for (const f of serverFacts) {
+        const parts = state.shop[f.kind];
+        const custom = Object.values(parts).some((x) => x > 1);
+        const text = `${custom ? "★ " : ""}${fmtEur(priceOf(f.kind, parts))} · ${fmtKw(kwOf(f.kind, parts))} · ${SERVERS[f.kind].u}U`;
+        if (f.el.textContent !== text) f.el.textContent = text;
+      }
       for (const { tool: v, b } of toolButtons) b.classList.toggle("on", sameTool(v, tool));
       for (const { item, b } of itemButtons) {
         b.classList.toggle("on", tool.kind === "build" && tool.item === item.id);
-        b.classList.toggle("poor", cash < item.price);
+        b.classList.toggle("poor", cash < (item.category === "servers" ? priceOf(item.id as ServerKind, state.shop[item.id as ServerKind]) : item.price));
       }
     },
   };

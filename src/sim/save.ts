@@ -1,4 +1,5 @@
 import { CONFIG } from "../data/config";
+import { BASE_PARTS } from "../data/parts";
 import { inside, taken } from "./actions";
 import { createMarket } from "./market";
 import { createRecruits, techsToStaff } from "./staff";
@@ -6,7 +7,7 @@ import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
 const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
-const VERSION = 6;
+const VERSION = 7;
 
 // MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
 // When the save format changes: bump VERSION and add the step from the
@@ -47,6 +48,7 @@ export const MIGRATIONS: Record<number, Migration> = {
     }));
     return { ...s, nextId: old.launched ? id + 1 : id, ai: { products }, site: { ...s.site, rooms } };
   },
+  6: (s) => ({ ...s, shop: { web: { ...BASE_PARTS }, storage: { ...BASE_PARTS }, gpu: { ...BASE_PARTS } } }),
 };
 
 function grownBox(room: Room): Room["net"] {

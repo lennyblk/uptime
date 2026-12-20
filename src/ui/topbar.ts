@@ -33,6 +33,7 @@ export function mountTopbar(
   onMarket: () => void,
   onTeam: () => void,
   onAi: () => void,
+  onShop: () => void,
 ): { update(speed: number): void } {
   const menu = el("button", "menubtn", t("top.menu"));
   menu.type = "button";
@@ -91,7 +92,14 @@ export function mountTopbar(
   aiBtn.append(aiIcon, el("span", "market-label", t("top.aiBtn")), aiEarn);
   aiBtn.title = t("top.aiHelp");
   aiBtn.addEventListener("click", onAi);
-  root.append(teamBtn, aiBtn, marketStat);
+  const shopBtn = el("button", "market-btn shop-top");
+  shopBtn.type = "button";
+  const shopIcon = el("span", "market-icon");
+  shopIcon.innerHTML = ICONS.shop;
+  shopBtn.append(shopIcon, el("span", "market-label", t("shop.btn")));
+  shopBtn.title = t("shop.help");
+  shopBtn.addEventListener("click", onShop);
+  root.append(shopBtn, teamBtn, aiBtn, marketStat);
 
   return {
     update(speed: number) {

@@ -183,7 +183,7 @@ const fmtLoad = (used: number, cap: number) => `${fmtNum(used)} / ${cap} Gbit/s`
 function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
   const hot = isThrottled(room, rack);
   const warm = !hot && isWarm(room, rack);
-  const broken = rack.servers.filter((s) => s.fault).length;
+  const broken = rack.servers.filter((s) => s.fault?.kind === "freeze" || s.fault?.kind === "part").length;
   const open = el("button", "open-rack", `${t("card.openRack")} ↗`);
   open.type = "button";
   open.dataset.open = String(rack.id);

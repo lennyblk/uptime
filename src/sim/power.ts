@@ -1,4 +1,5 @@
 import { CLIM, SERVERS } from "../data/equipment";
+import { serverKw } from "./parts";
 import type { Rack, Site } from "./state";
 
 // Float sums of kW (0.35 * n) drift by ~1e-15; an exact fit on the cap must still pass.
@@ -6,7 +7,7 @@ const EPS = 1e-9;
 
 export function rackKw(rack: Rack): number {
   let kw = 0;
-  for (const s of rack.servers) kw += SERVERS[s.kind].kw;
+  for (const s of rack.servers) kw += serverKw(s);
   return kw;
 }
 

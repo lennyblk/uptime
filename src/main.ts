@@ -1,4 +1,6 @@
 import "./style.css";
+import { openShop } from "./ui/shop";
+import { swapPart } from "./sim/parts";
 import { pickLang, setLang, t, type Lang, fmtEur } from "./i18n";
 import { advanceClock } from "./loop";
 import { centerOn, clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
@@ -8,7 +10,7 @@ import { buildLinks, drawCableHint, drawLinks, Requests } from "./render/links";
 import { drawFixtureGhost, drawFixtures, drawHeatwave, drawRoom, drawZone } from "./render/room";
 import { addServer, buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable, fixtureAt, placedId, } from "./sim/actions";
 import { rackU, usedKw } from "./sim/power";
-import { RACK, SERVERS } from "./data/equipment";
+import { RACK, SERVERS, type ServerKind } from "./data/equipment";
 import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
 import { gameOver } from "./sim/outcome";
 import { moveServer, repairClim, repairServer } from "./sim/faults";
@@ -338,6 +340,16 @@ function showAi(productId?: number): void {
   }, () => { aiWin = null; }, productId);
 }
 
+// The shop: the parts new servers are bought with.
+let shopWin: ReturnType<typeof openShop> | null = null;
+function showShop(kind?: ServerKind): void {
+  if (shopWin) return;
+  shopWin = openShop(() => state, {
+    set(k, parts) { state.shop[k] = { ...parts }; refresh(); },
+    place(k) { tool = { kind: "build", item: k }; picked = []; refresh(); },
+  }, () => { shopWin = null; }, kind);
+}
+
 // The team window: who works here, and who could.
 let teamWin: ReturnType<typeof openTeam> | null = null;
 function showTeam(tab?: "team" | "hire"): void {
@@ -374,6 +386,7 @@ function rackOp(rackId: number, o: RackOp): void {
   else if (o.kind === "firewall") refused = buyFirewall(state, rack);
   else if (o.kind === "market") showMarket(rack.compute ? coinOf(rack) : undefined);
   else if (o.kind === "ai") setAi(rack, o.product);
+  else if (o.kind === "part") refused = swapPart(state, rack, o.serverId, o.part, o.tier);
   else if (o.kind === "aiwin") { rackWin?.close(); showAi(rack.ai); }
   if (refused) pushLog(state, refused);
   refresh();
@@ -384,6 +397,7 @@ function refresh(): void {
   rackWin?.update();
   teamWin?.update();
   aiWin?.update();
+  shopWin?.update();
   upgWin?.update();
   topbar.update(speed);
   toolbar.update(tool, actionSet());
@@ -409,6 +423,7 @@ function mountUi(): void {
     () => showMarket(),
     () => showTeam(),
     () => showAi(),
+    () => showShop(),
   );
   left = mountLeftPanel(
     document.getElementById("left")!,
@@ -743,7 +758,7 @@ window.addEventListener("keydown", (e) => {
   // tools left to right on the letters printed a z e r (whatever the layout);
   // a window over the game keeps them, space still pauses
   const shortcut: Record<string, Tool> = { escape: { kind: "select" }, a: { kind: "select" }, z: { kind: "move" }, e: { kind: "cable" }, r: { kind: "demolish" } };
-  const next = rackWin || marketWin || teamWin || upgWin || aiWin ? undefined : shortcut[e.key.toLowerCase()];
+  const next = rackWin || marketWin || teamWin || upgWin || aiWin || shopWin ? undefined : shortcut[e.key.toLowerCase()];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     carrying = false;

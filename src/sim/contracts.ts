@@ -1,4 +1,5 @@
 import { staffPerHour } from "./staff";
+import { serverPerf } from "./parts";
 import { aiPerHour } from "./ai";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
@@ -163,7 +164,7 @@ export function contractStatus(state: GameState, c: Contract, mine = serversOf(s
   const plugged = (x: { rack: Rack }) => linkOf(x.rack) !== null;
   const working = silenced === null ? mine.filter((x) => !x.server.fault && plugged(x)) : [];
   // a move is a planned pause: it earns nothing but upsets nobody
-  const broken = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move") : mine;
+  const broken = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move" && x.server.fault.kind !== "swap") : mine;
   const unplugged = silenced === null ? mine.filter((x) => !x.server.fault && !plugged(x)) : [];
   const tolerance = c.sla ? UPGRADES.sla.toleranceMinutes : FAULTS.toleranceMinutes;
   const overdue = broken.filter((x) => state.minute - (silenced ?? x.server.fault!.since) > tolerance).length;
@@ -185,7 +186,7 @@ export function contractStatus(state: GameState, c: Contract, mine = serversOf(s
     overdue,
     hot,
     slow,
-    perHourNow: per * (working.length - hot - slow + hot * CONTRACTS.throttledRatio + slow * NET.slowEarns) * bonus,
+    perHourNow: per * working.reduce((sum, x) => sum + serverPerf(x.server) * (x.rack.hot ? CONTRACTS.throttledRatio : late(x) ? NET.slowEarns : 1), 0) * bonus,
     penaltyPerHour: (missing + overdue) * per * (c.sla ? UPGRADES.sla.penaltyRatio : CONTRACTS.penaltyRatio),
   };
 }

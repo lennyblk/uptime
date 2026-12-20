@@ -8,6 +8,8 @@ import { COMPUTE } from "../data/compute";
 import { isTidy, random } from "./contracts";
 import { pushLog } from "./log";
 import { rackU } from "./power";
+import { partFaultFactor, replacePrice } from "./parts";
+import { PART_KINDS } from "../data/parts";
 import type { Clim, GameState, Rack, Refusal } from "./state";
 
 // Only what is at work can break: servers of a contract past its grace period,
@@ -32,9 +34,11 @@ export function stepFaults(state: GameState): void {
         if (!working && (server.contractId === null || !live.has(server.contractId))) continue;
         const factor = ((rack.hot ? FAULTS.hotFactor : rack.warm ? FAULTS.warmFactor : 1) * fleet * (working ? COMPUTE.faultFactor : 1)) / 60;
         const roll = random(state);
-        if (roll >= (FAULTS.freezePerHour + FAULTS.partPerHour) * factor) continue;
+        const partRate = FAULTS.partPerHour * partFaultFactor(server);
+        if (roll >= (FAULTS.freezePerHour + partRate) * factor) continue;
         const kind = roll < FAULTS.freezePerHour * factor ? "freeze" : "part";
         server.fault = { kind, since: state.minute, until: null }; // the client will write
+        if (kind === "part") server.fault.part = PART_KINDS[Math.floor(random(state) * PART_KINDS.length)]!;
         if (state.monitoring) pushLog(state, `server-${kind}`, rack.no);
       }
     }
@@ -59,14 +63,14 @@ export function repairServer(state: GameState, rack: Rack, serverId: number): Re
   if (!server || (server.fault && server.fault.until !== null)) return null;
   const kind = server.fault?.kind ?? "reboot";
   const stocked = kind === "part" && state.spares > 0;
-  const price = kind === "part" && !stocked ? FAULTS.partPrice[server.kind] : 0;
+  const price = kind === "part" && !stocked ? replacePrice(server) : 0;
   if (price > state.cash) return "cash";
   state.cash -= price;
   if (stocked) state.spares -= 1;
   const contract = state.contracts.find((c) => c.id === server.contractId);
   const speed = contract && contract.count > 1 && isTidy(state, contract) ? FAULTS.tidyRepairFactor : 1;
   const minutes = (stocked ? UPGRADES.spareReplaceMinutes : kind === "part" ? FAULTS.replaceMinutes : FAULTS.rebootMinutes) * speed;
-  server.fault = { kind, since: server.fault?.since ?? state.minute, until: state.minute + minutes };
+  server.fault = { ...server.fault, kind, since: server.fault?.since ?? state.minute, until: state.minute + minutes };
   return null;
 }
 

@@ -4,6 +4,7 @@ import { NET } from "../data/network";
 import { powered } from "./events";
 import { stepMarket } from "./market";
 import { linkOf } from "./network";
+import { serverPerf } from "./parts";
 import type { GameState, Rack, Server } from "./state";
 
 // A server mines when it is free, healthy, in a mining rack that is plugged
@@ -18,7 +19,7 @@ export function rackComputePerHour(state: GameState, rack: Rack, coin: CoinId = 
   const share = rack.hot ? CONTRACTS.throttledRatio : rack.slow ? NET.slowEarns : 1;
   const yields = COINS[coin].yieldPerHour;
   let sum = 0;
-  for (const s of rack.servers) if (computing(rack, s)) sum += yields[s.kind];
+  for (const s of rack.servers) if (computing(rack, s)) sum += yields[s.kind] * serverPerf(s);
   return sum * state.market.coins[coin].price * share;
 }
 

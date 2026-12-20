@@ -6,6 +6,7 @@ import { createMarket } from "./market";
 import { createRecruits } from "./staff";
 import type { AiKind, AiPrice } from "../data/ai";
 import type { Role } from "../data/staff";
+import { BASE_PARTS, type PartKind, type Parts } from "../data/parts";
 
 // Why an action was refused, in the order the checks run.
 export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full" | "locked" | "no-port";
@@ -13,9 +14,10 @@ export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "r
 // Why a server is off. freeze and part are breakdowns; reboot and move are the
 // player's own doing. until: when it serves again, null while nobody has acted.
 export interface Fault {
-  kind: "freeze" | "part" | "reboot" | "move";
+  kind: "freeze" | "part" | "reboot" | "move" | "swap"; // move, swap: planned pauses
   since: number;
   until: number | null;
+  part?: PartKind; // for a dead part: which one
 }
 
 export interface Server {
@@ -23,6 +25,7 @@ export interface Server {
   kind: ServerKind;
   contractId: number | null;
   fault?: Fault;
+  parts?: Parts; // absent: base parts
 }
 
 // x, y: top-left corner on the floor, in dots.
@@ -188,6 +191,7 @@ export interface GameState {
   stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number; computeEarned: number }; // for the goals
   market: Market;
   ai: AiPlatform;
+  shop: Record<ServerKind, Parts>; // the parts new servers are bought with
   nextContractNo: number;
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
@@ -285,6 +289,7 @@ export function createGameState(seed = 1): GameState {
     stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, computeEarned: 0 },
     market: createMarket(seed),
     ai: { products: [] },
+    shop: { web: { ...BASE_PARTS }, storage: { ...BASE_PARTS }, gpu: { ...BASE_PARTS } },
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

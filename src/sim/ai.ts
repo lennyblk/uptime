@@ -1,4 +1,5 @@
 import { AI, AI_MARKETS, AI_NAME_HEADS, AI_NAME_TAILS, type AiKind, type AiPrice } from "../data/ai";
+import { serverPerf } from "./parts";
 import { CONTRACTS } from "../data/contracts";
 import { COIN_IDS } from "../data/compute";
 import { bestCoin, computeEstimate, setCompute } from "./compute";
@@ -22,7 +23,7 @@ export function rackAiCapacity(state: GameState, rack: Rack, kind: AiKind | unde
   if (!kind || !powered(state)) return 0;
   const share = rack.hot ? CONTRACTS.throttledRatio : rack.slow ? NET.slowEarns : 1;
   let sum = 0;
-  for (const s of rack.servers) if (s.contractId === null && !s.fault && linkOf(rack) !== null) sum += AI_MARKETS[kind].capacity[s.kind];
+  for (const s of rack.servers) if (s.contractId === null && !s.fault && linkOf(rack) !== null) sum += AI_MARKETS[kind].capacity[s.kind] * serverPerf(s);
   return sum * share;
 }
 

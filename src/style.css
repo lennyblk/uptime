@@ -697,3 +697,44 @@ button.ai-rack.sel { border-color: var(--hi); background: #22251f; box-shadow: i
 .ai-need > .dim { font-size: 11px; }
 .ai-need-ico { color: var(--ai); display: inline-flex; } .ai-need-ico svg { width: 14px; height: 14px; } .ai-need-head { align-items: center; }
 .ai-need-head > :last-child { margin-left: 0; }
+/* shop: parts on the left, the server it makes on the right */
+.shopwin { width: min(1100px, 95vw); }
+.shop-body { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+.shop-parts { display: flex; flex-direction: column; gap: 10px; }
+.shop-part { display: grid; grid-template-columns: 230px 1fr; gap: 14px; align-items: center; padding: 12px 14px; background: #1a1c18; border: 1px solid var(--line2); border-radius: var(--r3); }
+.shop-part-who { display: flex; gap: 10px; align-items: center; }
+.shop-part-who .ucard-who { gap: 2px; }
+.shop-part-who .ucard-who .dim { font-size: 11px; line-height: 1.35; }
+.shop-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shop-tier { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; font: inherit; font-size: 12px; text-align: left; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r2); cursor: pointer; }
+.shop-tier:hover { border-color: var(--dim); }
+.shop-tier.on { border-color: var(--cold); box-shadow: inset 0 0 0 1px var(--cold); }
+.shop-tier .dim:last-child { font-size: 11px; }
+.shop-sum { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #1a1c18; border: 1px solid var(--line2); border-radius: var(--r3); position: sticky; top: 0; }
+.shop-sum h3 { margin: 0; }
+.shop-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.shop-facts .fact { display: flex; flex-direction: column; gap: 2px; }
+.rack-tab.web.on { color: var(--web); border-bottom-color: var(--web); }
+.rack-tab.storage.on { color: var(--storage); border-bottom-color: var(--storage); }
+.rack-tab.gpu.on { color: var(--gpu); border-bottom-color: var(--gpu); }
+/* rack window: a server's parts */
+.rack-parts { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.rack-part { display: grid; grid-template-columns: 90px repeat(3, 1fr); gap: 6px; align-items: center; }
+.rack-part button { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rack-part button.on { color: var(--cold); border-color: var(--cold); opacity: 1; }
+@media (max-width: 1000px) { .shop-body { grid-template-columns: 1fr; } .shop-part { grid-template-columns: 1fr; } }
+.shop-parts { gap: 8px; }
+.shop-part { grid-template-columns: 210px 1fr; padding: 8px 12px; gap: 12px; }
+.shop-part-who .ucard-ico { width: 30px; height: 30px; }
+.shop-tier { padding: 6px 9px; gap: 2px; }
+.shop-tier-top { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+.shop-tier > .dim { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shopwin { width: min(1200px, 95vw); }
+.shop-body { grid-template-columns: 1fr 280px; }
+.shop-body { grid-template-columns: minmax(0, 1fr) 260px; }
+.shop-part { grid-template-columns: 190px minmax(0, 1fr); }
+.shop-tiers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shop-tier-top > .hi { overflow: hidden; text-overflow: ellipsis; }
+.shopwin { overflow-x: hidden; }
+.shop-tier-top { flex-wrap: wrap; white-space: normal; }
+.shop-tier > .dim { white-space: normal; }

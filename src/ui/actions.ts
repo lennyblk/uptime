@@ -1,4 +1,5 @@
 import { CONFIG } from "../data/config";
+import { replacePrice, serverPrice } from "../sim/parts";
 import { SERVERS } from "../data/equipment";
 import { NET } from "../data/network";
 import { FAULTS } from "../data/faults";
@@ -70,9 +71,9 @@ export function actionsFor(state: GameState, rack: Rack | null, server: Server |
     if (carrying) return [{ id: "cancel", label: t("action.moving") }];
     const busy = !!server.fault && server.fault.until !== null;
     const list: Action[] = [{ id: "reboot", label: t("action.reboot"), disabled: busy || server.fault?.kind === "part" }];
-    if (server.fault?.kind === "part" && !busy) list.push({ id: "replace", label: `${t("action.replace")} · ${fmtEur(FAULTS.partPrice[server.kind])}` });
+    if (server.fault?.kind === "part" && !busy) list.push({ id: "replace", label: `${t("action.replace")} · ${fmtEur(replacePrice(server))}` });
     list.push({ id: "move", label: t("action.move"), disabled: !!server.fault });
-    list.push({ id: "remove", label: `${t("card.remove")} +${fmtEur(SERVERS[server.kind].price * CONFIG.refundRatio)}` });
+    list.push({ id: "remove", label: `${t("card.remove")} +${fmtEur(serverPrice(server) * CONFIG.refundRatio)}` });
     return [...list, ...compute(state, rack), ...watchdog(state, rack), ...firewall(rack)];
   }
   if (rack) return [...compute(state, rack), ...watchdog(state, rack), ...firewall(rack)];
