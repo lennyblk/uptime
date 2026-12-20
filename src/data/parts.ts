@@ -30,6 +30,7 @@ export const PARTS = {
   replace: { 1: 1, 2: 1.6, 3: 2.5 } as Record<Tier, number>,
   // a part changed on a working server takes it off this long
   swapMinutes: 30,
+  swapExtraMinutes: 10, // and this much more for each other part changed at once
 } as const;
 
 // Made-up model names, by part and tier.

@@ -592,6 +592,12 @@ export const en: Record<Key, string> = {
   "shop.place": "put in a rack",
   "shop.reset": "back to base",
   "rack.partsTitle": "parts",
-  "rack.partsWhy": "change a part in place: you pay the new one, the server stops {min} min.",
   "rack.partBroken": "dead part: {part}",
+  "rack.partsWhy": "pick the new parts, then fit them all at once: you pay the new ones, the server stops while they go in.",
+  "rack.refit": "fit · {eur} · pause {min} min",
+  "rack.refitNone": "pick parts",
+  "rack.refitShop": "shop setup",
+  "rack.refitShopWhy": "takes the parts chosen in the shop for this kind of server.",
+  "rack.refitCancel": "cancel",
+  "shop.rightClick": "right click: choose its parts in the shop",
 };

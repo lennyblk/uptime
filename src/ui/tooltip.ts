@@ -34,5 +34,6 @@ export function shortCard(item: CatalogItem): HTMLElement {
   else if (item.kw > 0) card.append(row(t("card.kw"), fmtKw(item.kw)));
   if (item.heatKw > 0) card.append(row(t("card.heat"), fmtKw(item.heatKw), "heat"));
   if (item.coolKw !== null) card.append(row(t("card.cool"), fmtKw(item.coolKw), "cold"));
+  if (item.category === "servers") card.append(el("div", "dim role", t("shop.rightClick")));
   return card;
 }

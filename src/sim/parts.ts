@@ -51,19 +51,33 @@ export function replacePrice(s: Server): number {
 // The part that dies, by chance; a better power supply breaks less often.
 export const partFaultFactor = (s: Server): number => PARTS.psuFaults[partsOf(s).psu];
 
-// Fits a better (or other) part on a server in place: the player pays the
-// new part, the old one is not taken back, and a working server is off a while.
-export function swapPart(state: GameState, rack: Rack, serverId: number, part: PartKind, tier: Tier): Refusal | null {
+// What refitting a server with other parts costs, and how long it pauses:
+// the player pays each new part, the old ones are not taken back.
+export function refitCost(s: Server, parts: Parts): { price: number; minutes: number; changed: number } {
+  const now = partsOf(s);
+  const changed = PART_KINDS.filter((k) => now[k] !== parts[k]);
+  const price = Math.round(changed.reduce((sum, k) => sum + partPrice(s.kind, k, parts[k]), 0));
+  const minutes = changed.length === 0 ? 0 : PARTS.swapMinutes + PARTS.swapExtraMinutes * (changed.length - 1);
+  return { price, minutes, changed: changed.length };
+}
+
+// Fits other parts on a server in place, all at once; it pauses meanwhile.
+export function refitServer(state: GameState, rack: Rack, serverId: number, parts: Parts): Refusal | null {
   const s = rack.servers.find((x) => x.id === serverId);
   if (!s || s.fault) return null;
-  const now = partsOf(s);
-  if (now[part] === tier) return null;
-  const price = Math.round(partPrice(s.kind, part, tier));
+  const { price, minutes, changed } = refitCost(s, parts);
+  if (changed === 0) return null;
   if (state.cash < price) return "cash";
-  const extra = kwOf(s.kind, { ...now, [part]: tier }) - kwOf(s.kind, now);
+  const extra = kwOf(s.kind, parts) - kwOf(s.kind, partsOf(s));
   if (extra > 0 && !canDraw(state.site, extra)) return "power";
   state.cash -= price;
-  setParts(s, { ...now, [part]: tier });
-  s.fault = { kind: "swap", since: state.minute, until: state.minute + PARTS.swapMinutes };
+  setParts(s, parts);
+  s.fault = { kind: "swap", since: state.minute, until: state.minute + minutes };
   return null;
+}
+
+// One part changed: a refit of that part alone.
+export function swapPart(state: GameState, rack: Rack, serverId: number, part: PartKind, tier: Tier): Refusal | null {
+  const s = rack.servers.find((x) => x.id === serverId);
+  return s ? refitServer(state, rack, serverId, { ...partsOf(s), [part]: tier }) : null;
 }

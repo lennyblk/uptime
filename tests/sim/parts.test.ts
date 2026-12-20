@@ -120,3 +120,23 @@ test("parts and the shop survive a save; an old save gets base parts", () => {
   delete v6.state.shop;
   expect(deserialize(JSON.stringify(v6))!.shop.gpu).toEqual(BASE_PARTS);
 });
+
+test("all parts changed at once: one bill for the new parts, one longer pause", async () => {
+  const { refitServer, refitCost, partPrice } = await import("../../src/sim/parts");
+  const s = game();
+  addServer(s, s.site.rooms[0]!, 21, 21, "web");
+  const server = rack(s).servers[0]!;
+  const want: Parts = { cpu: 3, ram: 2, disk: 1, psu: 2 };
+  const cost = refitCost(server, want);
+  expect(cost.changed).toBe(3);
+  expect(cost.price).toBe(Math.round(partPrice("web", "cpu", 3) + partPrice("web", "ram", 2) + partPrice("web", "psu", 2)));
+  expect(cost.minutes).toBe(PARTS.swapMinutes + 2 * PARTS.swapExtraMinutes);
+  const cash = s.cash;
+  expect(refitServer(s, rack(s), server.id, want)).toBeNull();
+  expect(s.cash).toBe(cash - cost.price);
+  expect(server.parts).toEqual(want);
+  expect(server.fault).toMatchObject({ kind: "swap", until: s.minute + cost.minutes });
+  // busy: nothing more until it is done
+  expect(refitServer(s, rack(s), server.id, BASE_PARTS)).toBeNull();
+  expect(server.parts).toEqual(want);
+});

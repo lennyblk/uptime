@@ -590,8 +590,14 @@ export const fr = {
   "shop.place": "placer dans une baie",
   "shop.reset": "revenir à la base",
   "rack.partsTitle": "pièces",
-  "rack.partsWhy": "change une pièce sur place : tu paies la nouvelle, le serveur s'arrête {min} min.",
   "rack.partBroken": "pièce morte : {part}",
+  "rack.partsWhy": "choisis les nouvelles pièces, puis pose-les toutes d'un coup : tu paies les nouvelles, le serveur s'arrête le temps du montage.",
+  "rack.refit": "monter · {eur} · pause {min} min",
+  "rack.refitNone": "choisis des pièces",
+  "rack.refitShop": "config de la boutique",
+  "rack.refitShopWhy": "reprend les pièces choisies dans la boutique pour ce type de serveur.",
+  "rack.refitCancel": "annuler",
+  "shop.rightClick": "clic droit : choisir ses pièces dans la boutique",
 } as const;
 
 export type Key = keyof typeof fr;

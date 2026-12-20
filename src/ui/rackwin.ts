@@ -1,6 +1,6 @@
 import { productOf, rackAiCapacity, serving } from "../sim/ai";
-import { partPrice, partsOf, priceOf, replacePrice, serverKw, serverPerf, serverPrice } from "../sim/parts";
-import { PART_KINDS, PART_NAMES, PARTS, TIERS, type PartKind, type Tier } from "../data/parts";
+import { kwOf, perfOf, refitCost, partPrice, partsOf, priceOf, replacePrice, serverKw, serverPerf, serverPrice } from "../sim/parts";
+import { PART_KINDS, PART_NAMES, TIERS, type Parts } from "../data/parts";
 import { COIN_IDS, COINS, type CoinId } from "../data/compute";
 import { CONFIG } from "../data/config";
 import { FAULTS } from "../data/faults";
@@ -19,12 +19,14 @@ import { soldServers } from "../sim/upgrades";
 import { linkActions } from "./actions";
 import { el } from "./dom";
 
+// a pause the player chose: moving, or parts going in
+const planned = (s: Server) => s.fault?.kind === "move" || s.fault?.kind === "swap";
 const KINDS: ServerKind[] = ["web", "storage", "gpu"];
 const U_PX = 40; // height of one U in the drawing
 
 export type RackOp =
   | { kind: "reboot" | "replace" | "remove"; serverId: number }
-  | { kind: "part"; serverId: number; part: PartKind; tier: Tier }
+  | { kind: "refit"; serverId: number; parts: Parts }
   | { kind: "moveTo"; serverId: number; to: number }
   | { kind: "reorder"; serverId: number; index: number }
   | { kind: "add"; server: ServerKind }
@@ -46,6 +48,7 @@ export function openRackWindow(
   onClose: () => void,
 ): { update(): void; close(): void; rackId: number } {
   let picked: number | null = first;
+  let draft: { id: number; parts: Parts } | null = null; // parts picked, not fitted yet
   let tab: "server" | "rack" = first !== null ? "server" : "rack";
   let dragging: number | null = null;
   let key = "";
@@ -168,7 +171,7 @@ export function openRackWindow(
     });
     top.append(ms);
     const who = el("div", "slot-who");
-    if (s.fault) who.append(el("span", "badge alert", t(`fault.${s.fault.kind}` as Key)));
+    if (s.fault) who.append(el("span", `badge ${planned(s) ? "heat" : "alert"}`, t(`fault.${s.fault.kind}` as Key)));
     else if (c) who.append(el("span", "badge client", `${c.client} #${c.no}`));
     else if (computing(rack, s)) who.append(el("span", "badge gold", `${t("card.computing")} ${COINS[coinOf(rack)].ticker}`));
     else if (serving(rack, s)) who.append(el("span", "badge ai", t("card.modeAi")));
@@ -285,7 +288,7 @@ export function openRackWindow(
       el("span", c ? "cold" : computing(rack, s) ? "gold" : serving(rack, s) ? "ai" : "dim", c ? `${c.client} #${c.no}` : computing(rack, s) ? t("card.computing") : serving(rack, s) ? t("card.modeAi") : t("card.free")));
     const out: HTMLElement[] = [headLine];
     if (s.fault?.part) out.push(el("p", "alert", t("rack.partBroken", { part: t(`part.${s.fault.part}` as Key) })));
-    if (s.fault) out.push(el("p", "alert", `${t(`fault.${s.fault.kind}` as Key)}${s.fault.until !== null ? ` · ${t("rack.until")} ${Math.max(0, Math.ceil(s.fault.until - state.minute))} min` : ""}`));
+    if (s.fault) out.push(el("p", planned(s) ? "heat" : "alert", `${t(`fault.${s.fault.kind}` as Key)}${s.fault.until !== null ? ` · ${t("rack.until")} ${Math.max(0, Math.ceil(s.fault.until - state.minute))} min` : ""}`));
     if (s.fault?.kind !== "part") out.push(option("repair", t("action.reboot"), t(s.fault?.kind === "freeze" ? "rack.rebootWhy" : "rack.rebootOkWhy", { min: FAULTS.rebootMinutes }),
       button(t("action.reboot"), () => run({ kind: "reboot", serverId: s.id }), { disabled: busy })));
     if (s.fault?.kind === "part" && !busy) {
@@ -294,21 +297,36 @@ export function openRackWindow(
         button(stocked ? t("rack.useSpare") : `${t("action.replace")} · ${fmtEur(replacePrice(s))}`, () => run({ kind: "replace", serverId: s.id }),
           { disabled: !stocked && state.cash < replacePrice(s) })));
     }
-    // its parts, each changeable in place
+    // its parts: pick the new ones, then fit them all at once
     const parts = partsOf(s);
+    if (!draft || draft.id !== s.id) draft = { id: s.id, parts: { ...parts } };
+    const want = draft.parts;
+    const setDraft = (p: Parts) => { draft = { id: s.id, parts: { ...p } }; key = ""; update(); };
     const rows = el("div", "rack-parts");
     for (const part of PART_KINDS) {
       const row = el("div", "rack-part");
       row.append(el("span", "dim", t(`part.${part}` as Key)));
       for (const tier of TIERS) {
         const price = Math.round(partPrice(s.kind, part, tier));
-        const b = button(parts[part] === tier ? `✓ ${PART_NAMES[part][tier]}` : `${PART_NAMES[part][tier]}${price ? ` · ${fmtEur(price)}` : ""}`,
-          () => run({ kind: "part", serverId: s.id, part, tier }), { disabled: parts[part] === tier || !!s.fault || state.cash < price, cls: parts[part] === tier ? "on" : "" });
-        row.append(b);
+        const label = `${parts[part] === tier ? "✓ " : ""}${PART_NAMES[part][tier]}${price && parts[part] !== tier ? ` · ${fmtEur(price)}` : ""}`;
+        const cls = want[part] === tier ? (parts[part] === tier ? "on" : "want") : "";
+        row.append(button(label, () => setDraft({ ...want, [part]: tier }), { disabled: !!s.fault, cls }));
       }
       rows.append(row);
     }
-    out.push(option("servers", `${t("rack.partsTitle")} · ${fmtPct(serverPerf(s) * 100)}`, t("rack.partsWhy", { min: PARTS.swapMinutes }), rows));
+    const cost = refitCost(s, want);
+    const acts = el("div", "rack-refit");
+    const shop = state.shop[s.kind];
+    acts.append(
+      button(cost.changed ? t("rack.refit", { eur: fmtEur(cost.price), min: cost.minutes }) : t("rack.refitNone"),
+        () => { run({ kind: "refit", serverId: s.id, parts: want }); draft = null; },
+        { disabled: cost.changed === 0 || !!s.fault || state.cash < cost.price, cls: "primary" }),
+      button(t("rack.refitShop"), () => setDraft(shop), { disabled: !!s.fault || PART_KINDS.every((k) => want[k] === shop[k]), title: t("rack.refitShopWhy") }),
+      ...(cost.changed ? [button(t("rack.refitCancel"), () => setDraft(parts))] : []),
+    );
+    if (cost.changed) acts.append(el("span", "dim", `${fmtPct(serverPerf(s) * 100)} → ${fmtPct(perfOf(s.kind, want) * 100)} · ${fmtKw(serverKw(s))} → ${fmtKw(kwOf(s.kind, want))}`));
+    rows.append(acts);
+    out.push(option("servers", `${t("rack.partsTitle")} · ${fmtPct(serverPerf(s) * 100)}`, t("rack.partsWhy"), rows));
     const others = room.racks.filter((r) => r.id !== rack.id && rackU(r) + SERVERS[s.kind].u <= RACK.u);
     out.push(option("servers", t("rack.moveTitle"), t(c ? "rack.moveWhyClient" : "rack.moveWhy", { min: FAULTS.moveMinutes }),
       ...(others.length === 0 ? [el("span", "dim", t("rack.noRoom"))] : others.slice(0, 8).map((r) =>

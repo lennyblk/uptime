@@ -1,6 +1,6 @@
 import "./style.css";
 import { openShop } from "./ui/shop";
-import { swapPart } from "./sim/parts";
+import { refitServer } from "./sim/parts";
 import { pickLang, setLang, t, type Lang, fmtEur } from "./i18n";
 import { advanceClock } from "./loop";
 import { centerOn, clampCamera, DOT, pan, startCamera, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "./render/camera";
@@ -386,7 +386,7 @@ function rackOp(rackId: number, o: RackOp): void {
   else if (o.kind === "firewall") refused = buyFirewall(state, rack);
   else if (o.kind === "market") showMarket(rack.compute ? coinOf(rack) : undefined);
   else if (o.kind === "ai") setAi(rack, o.product);
-  else if (o.kind === "part") refused = swapPart(state, rack, o.serverId, o.part, o.tier);
+  else if (o.kind === "refit") refused = refitServer(state, rack, o.serverId, o.parts);
   else if (o.kind === "aiwin") { rackWin?.close(); showAi(rack.ai); }
   if (refused) pushLog(state, refused);
   refresh();
@@ -463,6 +463,7 @@ function mountUi(): void {
       refresh();
     },
     act,
+    (kind) => showShop(kind),
   );
   zoomBar = mountZoom(
     document.getElementById("view")!,

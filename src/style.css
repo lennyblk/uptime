@@ -738,3 +738,6 @@ button.ai-rack.sel { border-color: var(--hi); background: #22251f; box-shadow: i
 .shopwin { overflow-x: hidden; }
 .shop-tier-top { flex-wrap: wrap; white-space: normal; }
 .shop-tier > .dim { white-space: normal; }
+.rack-part button.want { color: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 50%, transparent); }
+.rack-refit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.rack-refit .primary:enabled { color: var(--gold); border-color: var(--gold); }

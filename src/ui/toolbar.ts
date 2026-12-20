@@ -19,6 +19,7 @@ export function mountToolbar(
   onTool: (tool: Tool) => void,
   onGrid: () => void,
   onAction: (id: Action["id"]) => void,
+  onShop: (kind: ServerKind) => void,
 ): { update(tool: Tool, actions: ActionSet | null): void } {
   const toolButtons: { tool: Tool; b: HTMLButtonElement }[] = [];
   const itemButtons: { item: CatalogItem; b: HTMLButtonElement }[] = [];
@@ -76,7 +77,16 @@ export function mountToolbar(
         if (item.id === "grid") onGrid();
         else onTool({ kind: "build", item: item.id });
       });
-      b.addEventListener("mousemove", (e) => showTip(shortCard(item), e.clientX, e.clientY));
+      if (item.category === "servers") b.addEventListener("contextmenu", (e) => { e.preventDefault(); showTip(null, 0, 0); onShop(item.id as ServerKind); });
+      b.addEventListener("mousemove", (e) => {
+        let shown = item;
+        if (item.category === "servers") {
+          const k = item.id as ServerKind;
+          const parts = getState().shop[k];
+          shown = { ...item, price: priceOf(k, parts), kw: kwOf(k, parts), heatKw: kwOf(k, parts) };
+        }
+        showTip(shortCard(shown), e.clientX, e.clientY);
+      });
       b.addEventListener("mouseleave", () => showTip(null, 0, 0));
       list.append(b);
       itemButtons.push({ item, b });
