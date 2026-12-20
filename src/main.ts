@@ -18,7 +18,9 @@ import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
 import { connect, reorderServer, upgradeSwitch } from "./sim/network";
 import { airing, filterAttack, powered, running as eventRunning } from "./sim/events";
-import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
+import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog } from "./sim/upgrades";
+import { fire, hire, refreshRecruits } from "./sim/staff";
+import { openTeam } from "./ui/team";
 import { rackRect, type Rect } from "./sim/geometry";
 import { isTidy, serversByContract } from "./sim/contracts";
 import { coinOf, setCompute } from "./sim/compute";
@@ -291,6 +293,17 @@ function showMarket(coin?: CoinId): void {
   }, () => { marketWin = null; }, coin);
 }
 
+// The team window: who works here, and who could.
+let teamWin: ReturnType<typeof openTeam> | null = null;
+function showTeam(tab?: "team" | "hire"): void {
+  if (teamWin) return;
+  teamWin = openTeam(() => state, {
+    hire(i) { const r = hire(state, i); if (r) pushLog(state, r); refresh(); },
+    fire(id) { fire(state, id); refresh(); },
+    refresh() { const r = refreshRecruits(state); if (r) pushLog(state, r); refresh(); },
+  }, () => { teamWin = null; }, tab);
+}
+
 // The rack window: what the side panel showed, with room to explain it.
 let rackWin: ReturnType<typeof openRackWindow> | null = null;
 function showRack(rackId: number, serverId: number | null): void {
@@ -322,6 +335,7 @@ function rackOp(rackId: number, o: RackOp): void {
 function refresh(): void {
   marketWin?.update();
   rackWin?.update();
+  teamWin?.update();
   topbar.update(speed);
   toolbar.update(tool, actionSet());
   left.update();
@@ -356,8 +370,7 @@ function mountUi(): void {
       else if (what === "autoSupport") refused = buyAutoSupport(state);
       else if (what === "ups") refused = buyUps(state);
       else if (what === "antiDdos") refused = buyAntiDdos(state);
-      else if (what === "hire") refused = hireTech(state);
-      else fireTech(state);
+      else showTeam();
       if (refused) pushLog(state, refused);
       refresh();
     },
@@ -689,7 +702,7 @@ window.addEventListener("keydown", (e) => {
   // tools left to right on the letters printed a z e r (whatever the layout);
   // a window over the game keeps them, space still pauses
   const shortcut: Record<string, Tool> = { escape: { kind: "select" }, a: { kind: "select" }, z: { kind: "move" }, e: { kind: "cable" }, r: { kind: "demolish" } };
-  const next = rackWin || marketWin ? undefined : shortcut[e.key.toLowerCase()];
+  const next = rackWin || marketWin || teamWin ? undefined : shortcut[e.key.toLowerCase()];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     carrying = false;

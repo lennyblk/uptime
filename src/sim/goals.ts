@@ -18,7 +18,7 @@ const gathered = (s: GameState) =>
     return c.count >= 4 && mine.length === c.count && new Set(mine.map((v) => v.rack.id)).size === 1;
   });
 const automations = (s: GameState) =>
-  (s.techs > 0 ? 1 : 0) + (s.autoSupport ? 1 : 0) + (s.site.rooms.some((r) => r.racks.some((k) => k.watchdog)) ? 1 : 0);
+  (s.staff.some((e) => e.role === "tech") ? 1 : 0) + (s.autoSupport ? 1 : 0) + (s.site.rooms.some((r) => r.racks.some((k) => k.watchdog)) ? 1 : 0);
 
 // In the order they are offered; three are open at a time.
 export const GOALS: Goal[] = [

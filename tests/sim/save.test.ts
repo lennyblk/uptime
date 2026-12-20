@@ -81,3 +81,19 @@ test("an old save's network box grows around its centre where the floor is free,
   const blocked = MIGRATIONS[2]!({ site: { rooms: [room([{ id: 1, x: 198, y: 116, servers: [] }])] } }).site.rooms[0].net;
   expect(blocked).toEqual({ x: 198, y: 109, w: 4, h: 6 });
 });
+
+test("an old save's technicians become named people on the team, average at everything", () => {
+  const s = createGameState(4);
+  const v3 = JSON.parse(serialize(s));
+  delete v3.state.staff;
+  delete v3.state.recruits;
+  v3.state.techs = 2;
+  v3.state.techBusy = [0, 0];
+  v3.version = 3;
+  const back = deserialize(JSON.stringify(v3))!;
+  expect(back.staff).toHaveLength(2);
+  for (const e of back.staff) expect([e.role, e.speed, e.reliability, e.stamina, e.wage]).toEqual(["tech", 3, 3, 3, 60]);
+  expect(new Set(back.staff.map((e) => e.id)).size).toBe(2);
+  expect(back.recruits.list).toHaveLength(3);
+  expect("techs" in back).toBe(false);
+});

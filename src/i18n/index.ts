@@ -68,7 +68,6 @@ function gameSlots(): Record<string, string> {
     lostRep: fmtPct(CONFIG.lostReputation),
     spareMin: String(UPGRADES.spareReplaceMinutes),
     upsMin: String(EVENTS.upsMinutes),
-    techDelay: String(UPGRADES.tech.delayMinutes),
     supportDelay: String(UPGRADES.autoSupport.delayMinutes),
     slaTolerance: String(UPGRADES.sla.toleranceMinutes),
     // the most a mining server can make, as a share of what a client pays

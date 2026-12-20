@@ -3,6 +3,8 @@ import type { ServerKind } from "../data/equipment";
 import type { CoinId } from "../data/compute";
 import type { Rect } from "./geometry";
 import { createMarket } from "./market";
+import { createRecruits } from "./staff";
+import type { Role } from "../data/staff";
 
 // Why an action was refused, in the order the checks run.
 export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full" | "locked" | "no-port";
@@ -155,8 +157,8 @@ export interface GameState {
   mails: Mail[];
   monitoring: boolean;
   spares: number; // replacement parts on the shelf
-  techs: number; // technicians hired
-  techBusy: number[]; // for each, the minute they are free again
+  staff: Employee[]; // the team
+  recruits: Recruits; // who could be hired today
   autoSupport: boolean;
   ups: number; // battery sets owned
   antiDdos: boolean;
@@ -169,6 +171,30 @@ export interface GameState {
   nextContractNo: number;
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
+}
+
+// Someone who could be hired, or is.
+export interface Person {
+  name: string;
+  role: Role;
+  speed: number; // stars, 1 to 5
+  reliability: number;
+  stamina: number;
+  years: number; // of experience, for the profile
+  wage: number; // € per hour
+}
+export interface Employee extends Person {
+  id: number;
+  xp: number; // jobs done
+  fatigue: number; // 0..100
+  busyUntil: number;
+  resting: boolean;
+  job: { kind: "rack" | "clim" | "mail"; no: number } | null;
+}
+export interface Recruits {
+  rng: number;
+  day: number; // game day these profiles were drawn
+  list: Person[];
 }
 
 // One hour of a coin's price: open, high, low, close (as an index around 1).
@@ -229,8 +255,8 @@ export function createGameState(seed = 1): GameState {
     mails: [],
     monitoring: false,
     spares: 0,
-    techs: 0,
-    techBusy: [],
+    staff: [],
+    recruits: createRecruits(seed),
     autoSupport: false,
     ups: 0,
     antiDdos: false,

@@ -444,3 +444,43 @@ h2 { margin: 0 0 8px; font: inherit; }
 #top .market-earn:empty { display: none; }
 #top .top-stats { flex: 1; min-width: 0; display: flex; align-items: center; gap: inherit; overflow: hidden; }
 @media (max-width: 1100px) { #top, #top .top-stats { gap: 7px; } #top { padding: 0 8px; } #top .top-stats { gap: 6px; } #top .market-label { display: none; } #top .market-btn { padding: 3px 8px; } }
+
+/* team window */
+.teamwin { width: min(980px, 96vw); }
+.team-body { display: flex; flex-direction: column; gap: 16px; }
+.avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; color: #141612; }
+.avatar.tech { background: var(--cold); }
+.avatar.support { background: var(--storage, #a397e8); }
+.stars { letter-spacing: 1px; color: var(--line2); font-size: 13px; }
+.stars .on { color: var(--gold); }
+.skills { display: flex; flex-direction: column; gap: 4px; }
+.skill { display: flex; justify-content: space-between; gap: 12px; cursor: help; }
+.profiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.profile { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line2); border-radius: var(--r3); border-top: 3px solid var(--cold); }
+.profile.support { border-top-color: var(--storage, #a397e8); }
+.profile-top { display: flex; gap: 12px; align-items: center; }
+.profile-what { margin: 0; min-height: 3.6em; font-size: 12px; }
+.profile-wage { margin-top: auto; }
+.profile-wage .big { font-size: 18px; }
+.profile button, .team-empty button { padding: 8px 12px; color: var(--hi); background: color-mix(in srgb, var(--cold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--cold) 50%, transparent); border-radius: var(--r1); cursor: pointer; }
+.profile button:hover:not(:disabled) { background: color-mix(in srgb, var(--cold) 24%, transparent); }
+.profile button:disabled { opacity: 0.45; cursor: default; }
+.team-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.teamwin button.minor { padding: 6px 10px; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r1); cursor: pointer; }
+.teamwin button.minor:hover:not(:disabled) { border-color: var(--dim); color: var(--hi); }
+.teamwin button.minor:disabled { opacity: 0.45; cursor: default; }
+.staff-list { display: flex; flex-direction: column; gap: 10px; }
+.staff { display: grid; grid-template-columns: 44px 170px 190px 1fr auto; gap: 18px; align-items: center; padding: 12px 16px; border: 1px solid var(--line2); border-left: 3px solid var(--cold); border-radius: var(--r2); }
+.staff.support { border-left-color: var(--storage, #a397e8); }
+.staff-live { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 12px; }
+.staff-status.cold { color: var(--cold); }
+.staff-status.heat { color: var(--heat); }
+.fatigue { display: flex; align-items: center; gap: 8px; cursor: help; }
+.fatigue-bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.fatigue-bar > div { height: 100%; }
+.fatigue-bar .cold { background: var(--cold); }
+.fatigue-bar .heat { background: var(--heat); }
+.fatigue-bar .alert { background: var(--alert); }
+.team-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px 0; }
+.team-note { margin: 0; font-size: 12px; }
+@media (max-width: 900px) { .profiles { grid-template-columns: 1fr; } .staff { grid-template-columns: 44px 1fr; } }

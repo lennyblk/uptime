@@ -8,6 +8,7 @@ import { rentPerHour } from "../sim/contracts";
 import { coinOf } from "../sim/compute";
 import { COINS } from "../data/compute";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
+import { staffPerHour } from "../sim/staff";
 import { rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room, Switch } from "../sim/state";
 import { itemKeys } from "./catalog";
@@ -20,7 +21,7 @@ function section(title: string): HTMLElement {
   return s;
 }
 
-export type Upgrade = "monitoring" | "spare" | "hire" | "fire" | "autoSupport" | "ups" | "antiDdos";
+export type Upgrade = "monitoring" | "spare" | "team" | "autoSupport" | "ups" | "antiDdos";
 
 // One framed card per investment: name and state, what it does, what it costs,
 // then a full-width button (or why there is none yet).
@@ -88,10 +89,10 @@ function investments(state: GameState): HTMLElement {
     name: t("upg.spares"), owned: count(state.spares), help: t("upg.sparesHelp"),
     buttons: [buy("spare", u.sparePrice)],
   });
+  // the team has its own window
   card({
-    name: t("upg.tech"), owned: count(state.techs), help: t("upg.techHelp"), perHour: u.tech.perHour,
-    locked: state.techs > 0 ? null : lock(u.tech.unlock), lockedPrice: u.tech.price,
-    buttons: [button("hire", `${t("upg.hire")} · ${fmtEur(u.tech.price)}`), ...(state.techs > 0 ? [button("fire", t("upg.fire"), "minor")] : [])],
+    name: t("team.title"), owned: count(state.staff.length), help: t("team.help"), perHour: staffPerHour(state),
+    buttons: [button("team", `${t("team.open")} ↗`)],
   });
   card({
     name: t("upg.autoSupport"), owned: state.autoSupport ? t("upg.on") : "", help: t("upg.autoSupportHelp"), perHour: u.autoSupport.perHour,

@@ -2,6 +2,7 @@ import { NET } from "../data/network";
 import { UPGRADES } from "../data/upgrades";
 import { repairClim, repairServer } from "./faults";
 import { replyMail } from "./mails";
+import { staffPerHour, stepStaff } from "./staff";
 import type { GameState, Mail, Rack, Refusal } from "./state";
 
 export function soldServers(state: GameState): number {
@@ -61,21 +62,6 @@ export function buyAntiDdos(state: GameState): Refusal | null {
   return refused;
 }
 
-export function hireTech(state: GameState): Refusal | null {
-  const refused = pay(state, UPGRADES.tech);
-  if (!refused) {
-    state.techs += 1;
-    state.techBusy.push(state.minute);
-  }
-  return refused;
-}
-
-export function fireTech(state: GameState): void {
-  if (state.techs === 0) return;
-  state.techs -= 1;
-  state.techBusy.pop();
-}
-
 // What the automation costs per hour.
 export function upkeepPerHour(state: GameState): number {
   const dogs = state.site.rooms.reduce((n, room) => n + room.racks.filter((r) => r.watchdog).length, 0);
@@ -85,7 +71,7 @@ export function upkeepPerHour(state: GameState): number {
     (state.antiDdos ? UPGRADES.antiDdos.perHour : 0) +
     state.ups * UPGRADES.ups.perHour +
     dogs * UPGRADES.watchdog.perHour +
-    state.techs * UPGRADES.tech.perHour
+    staffPerHour(state)
   );
 }
 
@@ -124,36 +110,6 @@ function watchdogs(state: GameState): void {
   }
 }
 
-// Each technician fixes one thing at a time, the oldest breakdown first, once
-// it has been waiting a while.
-function technicians(state: GameState): void {
-  const jobs: { since: number; start: () => number | null }[] = [];
-  for (const room of state.site.rooms) {
-    for (const rack of room.racks) {
-      for (const server of rack.servers) {
-        const f = server.fault;
-        if (!f || f.until !== null) continue;
-        jobs.push({ since: f.since, start: () => (repairServer(state, rack, server.id) ? null : server.fault!.until) });
-      }
-    }
-    for (const clim of room.clims) {
-      const f = clim.fault;
-      if (!f || f.until !== null) continue;
-      jobs.push({ since: f.since, start: () => (repairClim(state, clim) ? null : clim.fault!.until) });
-    }
-  }
-  jobs.sort((a, b) => a.since - b.since);
-  for (let i = 0; i < state.techs; i++) {
-    if (state.minute < state.techBusy[i]!) continue;
-    while (jobs.length > 0 && state.minute >= jobs[0]!.since + UPGRADES.tech.delayMinutes) {
-      const until = jobs.shift()!.start(); // null: cannot pay the part, try the next one
-      if (until === null) continue;
-      state.techBusy[i] = until;
-      break;
-    }
-  }
-}
-
 // Monitoring tells real trouble from a false alarm, so the answers are right.
 function autoSupport(state: GameState): void {
   for (const m of [...state.mails]) {
@@ -164,6 +120,6 @@ function autoSupport(state: GameState): void {
 export function stepUpgrades(state: GameState): void {
   state.cash -= upkeepPerHour(state) / 60;
   watchdogs(state);
-  technicians(state);
+  stepStaff(state);
   if (state.autoSupport) autoSupport(state);
 }

@@ -9,8 +9,9 @@ import { repairServer } from "../../src/sim/faults";
 import { stepFaults } from "../../src/sim/faults";
 import { stepMails } from "../../src/sim/mails";
 import { netPerHour } from "../../src/sim/contracts";
-import { buyAutoSupport, buyMonitoring, buySpare, buyWatchdog, fireTech, hireTech, probe, stepUpgrades, upkeepPerHour } from "../../src/sim/upgrades";
+import { buyAutoSupport, buyMonitoring, buySpare, buyWatchdog, probe, stepUpgrades, upkeepPerHour } from "../../src/sim/upgrades";
 import { createGameState, type GameState } from "../../src/sim/state";
+import { fire, hire } from "../../src/sim/staff";
 
 function game(sla = false, sold = 12): GameState {
   const s = createGameState(2);
@@ -58,7 +59,7 @@ test("monitoring is bought once and tells where the trouble is", () => {
 test("investments unlock as the business grows", () => {
   const s = game(false, 1);
   expect(buyMonitoring(s)).toBe("locked");
-  expect(hireTech(s)).toBe("locked");
+  expect(hire(s, 0)).toBe("locked");
   expect(buyAutoSupport(s)).toBe("locked");
 });
 
@@ -68,18 +69,18 @@ test("automation costs money every hour, in the net rate too", () => {
   expect(upkeepPerHour(s)).toBe(0);
   buyMonitoring(s);
   buyWatchdog(s, rack(s));
-  hireTech(s);
-  hireTech(s);
+  hire(s, 0);
+  hire(s, 0);
   buyAutoSupport(s);
   const u = UPGRADES;
-  const total = u.monitoring.perHour + u.watchdog.perHour + 2 * u.tech.perHour + u.autoSupport.perHour;
+  const total = u.monitoring.perHour + u.watchdog.perHour + s.staff[0]!.wage + s.staff[1]!.wage + u.autoSupport.perHour;
   expect(upkeepPerHour(s)).toBe(total);
   expect(netPerHour(s)).toBeCloseTo(before - total, 6);
   const cash = s.cash;
   stepUpgrades(s);
   expect(s.cash).toBeCloseTo(cash - total / 60, 6);
-  fireTech(s);
-  expect(s.techs).toBe(1);
+  fire(s, s.staff[0]!.id);
+  expect(s.staff).toHaveLength(1);
 });
 
 test("an automatic reboot needs monitoring and leaves the client nothing to write about", () => {
@@ -97,22 +98,6 @@ test("an automatic reboot needs monitoring and leaves the client nothing to writ
   stepUpgrades(s);
   stepFaults(s);
   expect(rack(s).servers[0]!.fault!.until).toBeNull();
-});
-
-test("each technician takes one job, after a while", () => {
-  const s = game();
-  hireTech(s);
-  const [a, b] = [rack(s).servers[0]!, rack(s).servers[1]!];
-  a.fault = { kind: "freeze", since: s.minute, until: null };
-  b.fault = { kind: "freeze", since: s.minute, until: null };
-  stepUpgrades(s);
-  expect(a.fault.until).toBeNull();
-  s.minute += UPGRADES.tech.delayMinutes;
-  stepUpgrades(s);
-  expect([a.fault.until, b.fault.until].filter((x) => x !== null)).toHaveLength(1);
-  hireTech(s);
-  stepUpgrades(s);
-  expect([a.fault.until, b.fault.until].filter((x) => x !== null)).toHaveLength(2);
 });
 
 test("automatic support needs monitoring and answers each mail rightly", () => {
