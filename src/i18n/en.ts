@@ -179,8 +179,6 @@ export const en: Record<Key, string> = {
   "menu.resume": "resume",
   "menu.new": "new game",
   "menu.load": "load a file",
-  "menu.copy": "downloaded copy",
-  "menu.download": "this browser cannot rewrite a file by itself: each save downloads a copy.",
   "menu.save": "save to a file",
   "menu.auto": "the file is rewritten every 5 minutes and when you leave the page.",
   "menu.savedAt": "saved at",
@@ -427,4 +425,9 @@ export const en: Record<Key, string> = {
   "rack.tabRack": "rack",
   "rack.pickServer": "click a server in the rack, on the left, to see its options.",
   "top.marketBtn": "crypto market",
+  "menu.saveBrowser": "save",
+  "menu.export": "export a file (.json)",
+  "menu.continue": "continue the game",
+  "menu.inBrowser": "in this browser",
+  "menu.autoBrowser": "your game is kept in this browser: \"save\" updates it without making a file, and it happens by itself every 5 minutes. \"export\" makes a copy.",
 };

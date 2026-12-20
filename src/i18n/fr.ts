@@ -177,8 +177,6 @@ export const fr = {
   "menu.resume": "reprendre",
   "menu.new": "nouvelle partie",
   "menu.load": "charger un fichier",
-  "menu.copy": "copie téléchargée",
-  "menu.download": "ce navigateur ne peut pas réécrire un fichier tout seul : chaque enregistrement télécharge une copie.",
   "menu.save": "enregistrer dans un fichier",
   "menu.auto": "le fichier est réécrit toutes les 5 minutes et quand tu quittes la page.",
   "menu.savedAt": "sauvegardé à",
@@ -425,6 +423,11 @@ export const fr = {
   "rack.tabRack": "baie",
   "rack.pickServer": "clique un serveur dans la baie, à gauche, pour voir ses options.",
   "top.marketBtn": "marché crypto",
+  "menu.saveBrowser": "enregistrer",
+  "menu.export": "exporter un fichier (.json)",
+  "menu.continue": "continuer la partie",
+  "menu.inBrowser": "dans ce navigateur",
+  "menu.autoBrowser": "ta partie est gardée dans ce navigateur : « enregistrer » la met à jour sans créer de fichier, et c'est automatique toutes les 5 minutes. « exporter » sert à en faire une copie.",
 } as const;
 
 export type Key = keyof typeof fr;

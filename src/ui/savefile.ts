@@ -94,3 +94,22 @@ export function writeSave(text: string): Promise<boolean> {
   queue = done;
   return done;
 }
+
+// Where files cannot be rewritten, the game lives in the browser itself: saving
+// updates it there, and a file is only made when the player exports one.
+const SLOT = "uptime.save";
+export function storeSave(text: string): boolean {
+  try {
+    localStorage.setItem(SLOT, text);
+    return true;
+  } catch {
+    return false; // storage full or blocked
+  }
+}
+export const storedSave = (): string | null => {
+  try {
+    return localStorage.getItem(SLOT);
+  } catch {
+    return null;
+  }
+};

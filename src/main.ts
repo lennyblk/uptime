@@ -36,7 +36,7 @@ import { mountLeftPanel } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
 import { showMenu } from "./ui/menu";
 import {
-  chooseLoadFile, chooseSaveFile, downloadSave, fileName, filesSupported, forgetFile,
+  chooseLoadFile, chooseSaveFile, downloadSave, fileName, filesSupported, forgetFile, storeSave, storedSave,
   writeSave,
 } from "./ui/savefile";
 import { mountPanelResize } from "./ui/resize";
@@ -420,14 +420,15 @@ function renderMenu(): void {
         canResume: started && !over,
         canSave: started && !over,
         files: filesSupported(),
-        file: fileName(),
+        file: filesSupported() ? fileName() : t("menu.inBrowser"),
+        stored: !started && !filesSupported() && storedSave() !== null,
         fileAt,
         minute: state.minute,
         error: menuError,
         confirming,
       }
       : null,
-    { resume: closeMenu, tutorial: () => { closeMenu(); showStep(enterStep(0, state)); }, newGame: startNewGame, load: loadGame, save: saveToFile, lang: chooseLang },
+    { resume: closeMenu, tutorial: () => { closeMenu(); showStep(enterStep(0, state)); }, newGame: startNewGame, load: loadGame, save: saveToFile, exportFile, continueStored, lang: chooseLang },
   );
 }
 
@@ -440,10 +441,11 @@ function closeMenu(): void {
 // Writes the game to its file, if it has one. A lost game is never written over
 // the last good save.
 async function save(): Promise<boolean> {
-  if (!started || gameOver(state) || !fileName()) return false;
+  if (!started || gameOver(state)) return false;
+  if (filesSupported() && !fileName()) return false;
   const text = serialize(state);
   const minute = state.minute;
-  if (await writeSave(text)) {
+  if (filesSupported() ? await writeSave(text) : storeSave(text)) {
     fileText = text;
     fileAt = minute;
     return true;
@@ -454,11 +456,29 @@ async function save(): Promise<boolean> {
 
 async function saveToFile(): Promise<void> {
   menuError = null;
-  if (!filesSupported()) {
-    fileText = serialize(state);
-    fileAt = state.minute;
-    downloadSave(fileText);
-  } else if (fileName() || (await chooseSaveFile())) menuError = (await save()) ? null : "save";
+  if (!filesSupported()) menuError = (await save()) ? null : "save";
+  else if (fileName() || (await chooseSaveFile())) menuError = (await save()) ? null : "save";
+  renderMenu();
+}
+
+// A copy in a file, where the browser keeps the game itself.
+function exportFile(): void {
+  downloadSave(serialize(state));
+}
+
+// Back to the game kept in this browser.
+async function continueStored(): Promise<void> {
+  const loaded = deserialize(storedSave() ?? "");
+  if (!loaded) {
+    menuError = "load";
+    renderMenu();
+    return;
+  }
+  play(loaded);
+  resumeTour();
+  fileText = serialize(loaded);
+  fileAt = loaded.minute;
+  menuOpen = gameOver(loaded) !== null;
   renderMenu();
 }
 
@@ -466,7 +486,9 @@ async function saveToFile(): Promise<void> {
 // first, so that loading your own file really takes you back to where it was.
 function mayLeave(action: "new" | "load"): boolean {
   if (confirming === action || (started && gameOver(state))) return true;
-  if (!started || serialize(state) === fileText) return true;
+  // a game kept in this browser would be written over by the new one
+  if (!started && (filesSupported() || storedSave() === null)) return true;
+  if (started && serialize(state) === fileText) return true;
   confirming = action;
   renderMenu();
   return false;
