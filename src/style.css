@@ -430,4 +430,9 @@ h2 { margin: 0 0 8px; font: inherit; }
 .open-rack { margin-top: 8px; width: 100%; padding: 6px; font: inherit; color: var(--cold); background: none; border: 1px solid color-mix(in srgb, var(--cold) 50%, transparent); border-radius: var(--r1); cursor: pointer; }
 .open-rack:hover { background: color-mix(in srgb, var(--cold) 10%, transparent); }
 #left .gold { color: var(--gold); }
-.rack-sub { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.rack-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line2); margin-bottom: 4px; }
+.rack-tab { --k: var(--hi); padding: 8px 16px; font: inherit; color: var(--dim); background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.rack-tab:hover { color: var(--txt); }
+.rack-tab.on { color: var(--hi); border-bottom-color: var(--k); }
+.rack-tab.web { --k: var(--web); } .rack-tab.storage { --k: var(--storage); } .rack-tab.gpu { --k: var(--gpu); }
+.pick-hint { padding: 24px 0; }

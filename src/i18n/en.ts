@@ -395,7 +395,6 @@ export const en: Record<Key, string> = {
   "rack.unplugged": "unplugged",
   "rack.dragHint": "drag a server to move it · click it for its options",
   "rack.topFast": "↑ the cable comes in at the top: the higher a server, the faster it answers",
-  "rack.optionsRack": "rack options",
   "rack.addTitle": "add a server",
   "rack.addWhy": "it goes on top of the rack and waits for a contract. web: websites, light. storage: data, takes 2U. compute: AI and renders, pays well but runs hot.",
   "rack.miningTitle": "mine a coin",
@@ -409,7 +408,6 @@ export const en: Record<Key, string> = {
   "rack.firewallWhy": "shields the rack from DDoS attacks that flood its cable.",
   "rack.install": "install",
   "rack.installed": "✓ installed",
-  "rack.backToRack": "back to the rack",
   "rack.until": "done in",
   "rack.rebootWhy": "unblocks a frozen server. it is off for {min} min while it restarts.",
   "rack.replaceWhy": "a dead part can be replaced: the server is back after {min} min.",
@@ -426,4 +424,7 @@ export const en: Record<Key, string> = {
   "card.openRack": "open the rack",
   "card.faults": "broken",
   "rack.rebootOkWhy": "the server works: a restart turns it off {min} min for nothing. only useful when frozen.",
+  "rack.tabServer": "server",
+  "rack.tabRack": "rack",
+  "rack.pickServer": "click a server in the rack, on the left, to see its options.",
 };

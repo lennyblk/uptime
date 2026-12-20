@@ -41,6 +41,7 @@ export function openRackWindow(
   onClose: () => void,
 ): { update(): void; close(): void; rackId: number } {
   let picked: number | null = first;
+  let tab: "server" | "rack" = first !== null ? "server" : "rack";
   let dragging: number | null = null;
   let key = "";
   let live: (() => void)[] = [];
@@ -76,7 +77,7 @@ export function openRackWindow(
     if (picked !== null && !rack.servers.some((s) => s.id === picked)) picked = null;
     // rebuilt when what is shown changes shape; live figures are refreshed in place
     const next = JSON.stringify([
-      picked, rack.servers.map((s) => [s.id, s.contractId, s.fault?.kind ?? "", s.fault?.until === null]),
+      picked, tab, rack.servers.map((s) => [s.id, s.contractId, s.fault?.kind ?? "", s.fault?.until === null]),
       rack.compute, rack.coin, rack.watchdog, rack.firewall, rack.link, state.monitoring,
       getRoom().switches.length, KINDS.map((k) => checkAddServer(state, getRoom(), ...inside(rack), k)),
       state.cash >= NET.firewallPrice, state.cash >= UPGRADES.watchdog.price, soldServers(state) >= UPGRADES.watchdog.unlock,
@@ -107,7 +108,22 @@ export function openRackWindow(
       ...(rack.compute ? [chip(() => `${t("card.modeCompute")} ${COINS[coinOf(rack)].ticker} · ${fmtEurRate(rackComputePerHour(getState(), rack))}`, () => "gold")] : []),
     );
     left.replaceChildren(drawRack(state, room, rack));
-    right.replaceChildren(...(picked === null ? rackOptions(state, room, rack) : serverOptions(state, room, rack, rack.servers.find((s) => s.id === picked)!)));
+    // two tabs, so neither side needs scrolling
+    const tabs = el("div", "rack-tabs");
+    const server = rack.servers.find((s) => s.id === picked);
+    for (const [id, label, cls] of [
+      ["server", server ? `${t("rack.tabServer")} · ${t(`short.${server.kind}` as Key)}` : t("rack.tabServer"), server ? server.kind : ""],
+      ["rack", t("rack.tabRack"), ""],
+    ] as const) {
+      const b = el("button", `rack-tab ${cls}${tab === id ? " on" : ""}`, label);
+      b.type = "button";
+      b.addEventListener("click", () => { tab = id; key = ""; update(); });
+      tabs.append(b);
+    }
+    const body = tab === "rack" ? rackOptions(state, room, rack)
+      : server ? serverOptions(state, room, rack, server)
+      : [el("p", "dim pick-hint", t("rack.pickServer"))];
+    right.replaceChildren(tabs, ...body);
   }
 
   // the rack, top first; free space at the top
@@ -151,7 +167,7 @@ export function openRackWindow(
     else if (computing(rack, s)) who.append(el("span", "badge gold", `${t("card.computing")} ${COINS[coinOf(rack)].ticker}`));
     else who.append(el("span", "badge free", t("card.free")));
     b.append(top, who);
-    b.addEventListener("click", () => { picked = picked === s.id ? null : s.id; key = ""; update(); });
+    b.addEventListener("click", () => { picked = s.id; tab = "server"; key = ""; update(); });
     b.addEventListener("dragstart", (e) => {
       dragging = s.id;
       b.classList.add("dragging");
@@ -236,18 +252,17 @@ export function openRackWindow(
       rack.watchdog ? el("span", "cold", t("rack.installed")) : button(why ?? `${t("rack.install")} · ${fmtEur(u.price)}`, () => run({ kind: "watchdog" }), { disabled: !!why || state.cash < u.price })));
     out.push(option("protect", t("action.firewall"), t("rack.firewallWhy"),
       rack.firewall ? el("span", "cold", t("rack.installed")) : button(`${t("rack.install")} · ${fmtEur(NET.firewallPrice)}`, () => run({ kind: "firewall" }), { disabled: state.cash < NET.firewallPrice })));
-    return [el("h3", "dim", t("rack.optionsRack")), ...out];
+    return out;
   }
 
   function serverOptions(state: GameState, room: Room, rack: Rack, s: Server): HTMLElement[] {
     const c = state.contracts.find((x) => x.id === s.contractId);
     const busy = !!s.fault && s.fault.until !== null;
-    const back = button(`← ${t("rack.backToRack")}`, () => { picked = null; key = ""; update(); }, { cls: "link" });
     const headLine = el("div", `server-head ${s.kind}`);
     headLine.append(el("span", "hi", t(`item.${s.kind}.name` as Key)),
       el("span", "dim", ` · ${SERVERS[s.kind].u}U · ${fmtKw(SERVERS[s.kind].kw)} · `),
       el("span", c ? "cold" : computing(rack, s) ? "gold" : "dim", c ? `${c.client} #${c.no}` : computing(rack, s) ? t("card.computing") : t("card.free")));
-    const out: HTMLElement[] = [back, headLine];
+    const out: HTMLElement[] = [headLine];
     if (s.fault) out.push(el("p", "alert", `${t(`fault.${s.fault.kind}` as Key)}${s.fault.until !== null ? ` · ${t("rack.until")} ${Math.max(0, Math.ceil(s.fault.until - state.minute))} min` : ""}`));
     if (s.fault?.kind !== "part") out.push(option("repair", t("action.reboot"), t(s.fault?.kind === "freeze" ? "rack.rebootWhy" : "rack.rebootOkWhy", { min: FAULTS.rebootMinutes }),
       button(t("action.reboot"), () => run({ kind: "reboot", serverId: s.id }), { disabled: busy })));
@@ -268,7 +283,7 @@ export function openRackWindow(
     out.push(option("danger", t("card.remove"), t(c ? "rack.removeWhyClient" : "rack.removeWhy"),
       button(`${t("card.remove")} · +${fmtEur(SERVERS[s.kind].price * CONFIG.refundRatio)}`, () => run({ kind: "remove", serverId: s.id }), { cls: "danger" })));
     // the rack's own options stay at hand under the server's
-    return [...out, el("h3", "dim rack-sub", t("rack.optionsRack")), ...rackOptions(state, room, rack).slice(1)];
+    return out;
   }
 
   function close(): void {

@@ -393,7 +393,6 @@ export const fr = {
   "rack.unplugged": "non branchée",
   "rack.dragHint": "glisse un serveur pour changer sa place · clique pour ses options",
   "rack.topFast": "↑ le câble arrive en haut : plus un serveur est haut, plus il répond vite",
-  "rack.optionsRack": "options de la baie",
   "rack.addTitle": "ajouter un serveur",
   "rack.addWhy": "il se pose en haut de la baie et attend un contrat. web : sites, peu gourmand. stockage : données, prend 2U. calcul : IA et rendus, paie gros mais chauffe.",
   "rack.miningTitle": "miner une crypto",
@@ -407,7 +406,6 @@ export const fr = {
   "rack.firewallWhy": "protège la baie des attaques DDoS qui saturent son câble.",
   "rack.install": "installer",
   "rack.installed": "✓ installé",
-  "rack.backToRack": "retour à la baie",
   "rack.until": "fin dans",
   "rack.rebootWhy": "débloque un serveur gelé. il est coupé {min} min pendant le redémarrage.",
   "rack.replaceWhy": "une pièce morte se remplace : le serveur revient au bout de {min} min.",
@@ -424,6 +422,9 @@ export const fr = {
   "card.openRack": "ouvrir la baie",
   "card.faults": "en panne",
   "rack.rebootOkWhy": "le serveur marche : un redémarrage le coupe {min} min pour rien. utile seulement s'il est gelé.",
+  "rack.tabServer": "serveur",
+  "rack.tabRack": "baie",
+  "rack.pickServer": "clique un serveur dans la baie, à gauche, pour voir ses options.",
 } as const;
 
 export type Key = keyof typeof fr;
