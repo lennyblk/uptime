@@ -1,3 +1,4 @@
+import { staffPerHour } from "./staff";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { FAULTS, SATISFACTION } from "../data/faults";
@@ -222,15 +223,39 @@ export function haggle(state: GameState, id: number): void {
   }
 }
 
-export function netPerHour(state: GameState): number {
-  const elec = powered(state) ? usedKw(state.site) * CONFIG.kwhPrice : 0;
-  let net = computePerHour(state) - elec - upkeepPerHour(state) - rentPerHour(state);
+// Where the money comes from and goes, per hour, right now.
+export interface MoneyFlow {
+  clients: number;
+  mining: number;
+  penalties: number;
+  elec: number;
+  rent: number;
+  staff: number;
+  upkeep: number; // automation, staff excluded
+}
+export function moneyPerHour(state: GameState): MoneyFlow {
+  const staff = staffPerHour(state);
+  const flow: MoneyFlow = {
+    clients: 0,
+    mining: computePerHour(state),
+    penalties: 0,
+    elec: powered(state) ? usedKw(state.site) * CONFIG.kwhPrice : 0,
+    rent: rentPerHour(state),
+    staff,
+    upkeep: upkeepPerHour(state) - staff,
+  };
   const owned = serversByContract(state);
   for (const c of state.contracts) {
     const st = contractStatus(state, c, owned.get(c.id) ?? []);
-    net += st.perHourNow - st.penaltyPerHour;
+    flow.clients += st.perHourNow;
+    flow.penalties += st.penaltyPerHour;
   }
-  return net;
+  return flow;
+}
+
+export function netPerHour(state: GameState): number {
+  const f = moneyPerHour(state);
+  return f.clients + f.mining - f.penalties - f.elec - f.rent - f.staff - f.upkeep;
 }
 
 // One game minute of business: offers come and go, contracts earn, pay

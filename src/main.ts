@@ -21,6 +21,7 @@ import { airing, filterAttack, powered, running as eventRunning } from "./sim/ev
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog } from "./sim/upgrades";
 import { fire, hire, refreshRecruits } from "./sim/staff";
 import { openTeam } from "./ui/team";
+import { openUpgrades } from "./ui/upgradeswin";
 import { rackRect, type Rect } from "./sim/geometry";
 import { isTidy, serversByContract } from "./sim/contracts";
 import { coinOf, setCompute } from "./sim/compute";
@@ -34,7 +35,7 @@ import { pushLog } from "./sim/log";
 import { createGameState, type Clim, type GameState, type Rack, type Server } from "./sim/state";
 import { step } from "./sim/step";
 import { placedItem } from "./ui/catalog";
-import { mountLeftPanel } from "./ui/leftpanel";
+import { mountLeftPanel, type Upgrade } from "./ui/leftpanel";
 import { mountRightPanel } from "./ui/rightpanel";
 import { showMenu } from "./ui/menu";
 import {
@@ -293,6 +294,21 @@ function showMarket(coin?: CoinId): void {
   }, () => { marketWin = null; }, coin);
 }
 
+// An investment bought from the side panel or its window.
+function buyUpgrade(what: Upgrade): void {
+  let refused = null;
+  if (what === "monitoring") refused = buyMonitoring(state);
+  else if (what === "spare") refused = buySpare(state);
+  else if (what === "autoSupport") refused = buyAutoSupport(state);
+  else if (what === "ups") refused = buyUps(state);
+  else if (what === "antiDdos") refused = buyAntiDdos(state);
+  else if (what === "team") showTeam();
+  else if (!upgWin) upgWin = openUpgrades(() => state, buyUpgrade, () => { upgWin = null; });
+  if (refused) pushLog(state, refused);
+  refresh();
+}
+let upgWin: ReturnType<typeof openUpgrades> | null = null;
+
 // The team window: who works here, and who could.
 let teamWin: ReturnType<typeof openTeam> | null = null;
 function showTeam(tab?: "team" | "hire"): void {
@@ -336,6 +352,7 @@ function refresh(): void {
   marketWin?.update();
   rackWin?.update();
   teamWin?.update();
+  upgWin?.update();
   topbar.update(speed);
   toolbar.update(tool, actionSet());
   left.update();
@@ -364,17 +381,7 @@ function mountUi(): void {
     document.getElementById("left")!,
     () => state,
     () => selectedId,
-    (what) => {
-      let refused = null;
-      if (what === "monitoring") refused = buyMonitoring(state);
-      else if (what === "spare") refused = buySpare(state);
-      else if (what === "autoSupport") refused = buyAutoSupport(state);
-      else if (what === "ups") refused = buyUps(state);
-      else if (what === "antiDdos") refused = buyAntiDdos(state);
-      else showTeam();
-      if (refused) pushLog(state, refused);
-      refresh();
-    },
+    buyUpgrade,
     (rackId) => showRack(rackId, null),
   );
   right = mountRightPanel(
@@ -703,7 +710,7 @@ window.addEventListener("keydown", (e) => {
   // tools left to right on the letters printed a z e r (whatever the layout);
   // a window over the game keeps them, space still pauses
   const shortcut: Record<string, Tool> = { escape: { kind: "select" }, a: { kind: "select" }, z: { kind: "move" }, e: { kind: "cable" }, r: { kind: "demolish" } };
-  const next = rackWin || marketWin || teamWin ? undefined : shortcut[e.key.toLowerCase()];
+  const next = rackWin || marketWin || teamWin || upgWin ? undefined : shortcut[e.key.toLowerCase()];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     carrying = false;

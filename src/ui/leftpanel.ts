@@ -4,7 +4,7 @@ import { UPGRADES } from "../data/upgrades";
 import { CLIM, RACK } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtNum, fmtTemp, t } from "../i18n";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
-import { rentPerHour } from "../sim/contracts";
+import { moneyPerHour } from "../sim/contracts";
 import { coinOf } from "../sim/compute";
 import { COINS } from "../data/compute";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
@@ -21,13 +21,12 @@ function section(title: string): HTMLElement {
   return s;
 }
 
-export type Upgrade = "monitoring" | "spare" | "team" | "autoSupport" | "ups" | "antiDdos";
+export type Upgrade = "monitoring" | "spare" | "team" | "autoSupport" | "ups" | "antiDdos" | "details";
 
 // One framed card per investment: name and state, what it does, what it costs,
 // then a full-width button (or why there is none yet).
-function investments(state: GameState): HTMLElement {
-  const s = section(t("panel.invest"));
-  s.classList.add("invest");
+export function investments(state: GameState): HTMLElement {
+  const s = el("div", "invest");
   const sold = soldServers(state);
   const button = (id: Upgrade, label: string, cls = "") => {
     const b = el("button", cls, label);
@@ -112,20 +111,112 @@ function investments(state: GameState): HTMLElement {
   return s;
 }
 
+// A labelled bar: how full something is, coloured as it fills.
+function gauge(label: string, used: number, cap: number, text: string, help: string): HTMLElement {
+  const g = el("div", "meter");
+  g.title = help;
+  const share = cap > 0 ? used / cap : used > 0 ? 1 : 0;
+  const head = el("div", "meter-head");
+  head.append(el("span", "dim", label), el("span", share >= 0.9 ? "alert" : share >= 0.75 ? "heat" : "hi", text));
+  const bar = el("div", "meter-bar");
+  const fill = el("div", share >= 0.9 ? "alert" : share >= 0.75 ? "heat" : "cold");
+  fill.style.width = `${Math.min(100, Math.round(share * 100))}%`;
+  bar.append(fill);
+  g.append(head, bar);
+  return g;
+}
+
+function tile(n: number, label: string, cls = ""): HTMLElement {
+  const b = el("div", `tile ${cls}`);
+  b.append(el("span", "tile-n", String(n)), el("span", "tile-l", label));
+  return b;
+}
+
 function summary(state: GameState, room: Room): HTMLElement {
   const sum = roomSummary(state, room);
   const s = section(t("panel.room"));
   s.append(
-    row(t("room.racks"), String(sum.racks)),
-    row(t("item.web.name"), String(sum.servers.web), "web"),
-    row(t("item.storage.name"), String(sum.servers.storage), "storage"),
-    row(t("item.gpu.name"), String(sum.servers.gpu), "gpu"),
-    row(t("room.clims"), String(sum.clims)),
-    row(t("room.cooling"), `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`),
-    row(t("top.power"), `${fmtKw(sum.usedKw)} / ${fmtKw(sum.capKw)}`),
-    row(t("card.elec"), fmtEurRate(sum.elecPerHour)),
-    row(t("room.rent"), rentPerHour(state) > 0 ? fmtEurRate(rentPerHour(state)) : t("room.rentFree"), rentPerHour(state) > 0 ? "hi" : "dim"),
+    gauge(t("top.power"), sum.usedKw, sum.capKw, `${fmtKw(sum.usedKw)} / ${fmtKw(sum.capKw)}`, t("room.powerWhy")),
+    gauge(t("room.cooling"), sum.coolingKw, sum.coolingCapKw, `${fmtKw(sum.coolingKw)} / ${fmtKw(sum.coolingCapKw)}`, t("room.coolingWhy")),
   );
+  const tiles = el("div", "tiles");
+  tiles.append(
+    tile(sum.servers.web, t("kind.web"), "web"),
+    tile(sum.servers.storage, t("kind.storage"), "storage"),
+    tile(sum.servers.gpu, t("kind.gpu"), "gpu"),
+    tile(sum.racks, t("room.racks")),
+    tile(sum.clims, t("room.clims")),
+    tile(room.switches.length, t("room.switches")),
+  );
+  s.append(tiles);
+  return s;
+}
+
+// Money per hour: what comes in, what goes out, and the difference.
+function money(state: GameState): HTMLElement {
+  const f = moneyPerHour(state);
+  const s = section(t("panel.money"));
+  const line = (label: string, v: number, cls = "dim") => {
+    const r = el("div", `flow ${cls}`);
+    r.append(el("span", "", label), el("span", "", fmtNum(Math.round(v))));
+    return r;
+  };
+  const inn = f.clients + f.mining;
+  const out = f.elec + f.rent + f.staff + f.upkeep + f.penalties;
+  const head = (label: string, v: number, cls: string) => {
+    const r = el("div", `flow-head ${cls}`);
+    r.append(el("span", "", label), el("span", "", `${v >= 0 ? "+" : "−"}${fmtEurRate(Math.abs(v))}`));
+    return r;
+  };
+  s.append(head(t("money.in"), inn, "cold"), line(t("money.clients"), f.clients));
+  if (f.mining > 0) s.append(line(t("money.mining"), f.mining, "dim gold"));
+  s.append(head(t("money.out"), -out, "heat"), line(t("card.elec"), f.elec));
+  s.append(line(t("room.rent"), f.rent));
+  if (f.staff > 0) s.append(line(t("team.title"), f.staff));
+  if (f.upkeep > 0) s.append(line(t("money.upkeep"), f.upkeep));
+  if (f.penalties > 0) s.append(line(t("money.penalties"), f.penalties, "alert"));
+  const net = inn - out;
+  const total = el("div", `flow-net ${net >= 0 ? "cold" : "alert"}`);
+  total.append(el("span", "", t("top.net")), el("span", "", `${net >= 0 ? "+" : "−"}${fmtEurRate(Math.abs(net))}`));
+  s.append(total);
+  return s;
+}
+
+// The investments, one line each: a dot for its state, what it costs or why it waits.
+function upgradesList(state: GameState): HTMLElement {
+  const s = section(t("panel.invest"));
+  const sold = soldServers(state);
+  const u = UPGRADES;
+  const dogs = state.site.rooms.reduce((n, room) => n + room.racks.filter((r) => r.watchdog).length, 0);
+  const list = el("div", "uplist");
+  const item = (o: { name: string; help: string; owned?: string; buy?: Upgrade; price?: number; unlock?: number; needsMonitoring?: boolean; open?: boolean }) => {
+    const locked = o.unlock !== undefined && sold < o.unlock ? t("upg.lockedShort", { n: o.unlock }) : o.needsMonitoring && !state.monitoring ? t("upg.needsMonitoringShort") : null;
+    const r = el("div", `up ${o.owned ? "owned" : locked ? "locked" : "open"}`);
+    r.title = o.help;
+    const name = el("span", "up-name", o.name);
+    const right = el("span", "up-right");
+    if (o.owned && !o.open) right.append(el("span", "cold", o.owned));
+    if (locked && !o.owned) right.append(el("span", "dim", `🔒 ${locked}`));
+    else if (o.buy) {
+      const b = el("button", o.open ? "up-open" : state.cash >= (o.price ?? 0) ? "up-buy" : "up-buy poor", o.open ? `${o.owned || t("upg.see")} ↗` : fmtEur(o.price ?? 0));
+      b.type = "button";
+      b.dataset.buy = o.buy;
+      right.append(b);
+    }
+    r.append(el("span", "up-dot"), name, right);
+    list.append(r);
+  };
+  item({ name: t("team.title"), help: t("team.help"), owned: state.staff.length > 0 ? t("team.count", { n: state.staff.length }) : "", buy: "team", open: true });
+  item({ name: t("upg.monitoring"), help: t("upg.monitoringHelp"), owned: state.monitoring ? t("upg.on") : "", buy: state.monitoring ? undefined : "monitoring", price: u.monitoring.price, unlock: state.monitoring ? undefined : u.monitoring.unlock });
+  item({ name: t("upg.spares"), help: t("upg.sparesHelp"), owned: state.spares > 0 ? `× ${state.spares}` : "", buy: "spare", price: u.sparePrice });
+  item({ name: t("upg.watchdog"), help: `${t("upg.watchdogHelp")} ${fmtEur(u.watchdog.price)}.`, owned: dogs > 0 ? `× ${dogs}` : "", unlock: u.watchdog.unlock, needsMonitoring: true });
+  item({ name: t("upg.autoSupport"), help: t("upg.autoSupportHelp"), owned: state.autoSupport ? t("upg.on") : "", buy: state.autoSupport ? undefined : "autoSupport", price: u.autoSupport.price, unlock: state.autoSupport ? undefined : u.autoSupport.unlock, needsMonitoring: !state.autoSupport });
+  item({ name: t("upg.ups"), help: t("upg.upsHelp"), owned: state.ups > 0 ? `× ${state.ups}` : "", buy: "ups", price: u.ups.price, unlock: state.ups > 0 ? undefined : u.ups.unlock });
+  item({ name: t("upg.antiDdos"), help: t("upg.antiDdosHelp"), owned: state.antiDdos ? t("upg.on") : "", buy: state.antiDdos ? undefined : "antiDdos", price: u.antiDdos.price, unlock: state.antiDdos ? undefined : u.antiDdos.unlock });
+  const more = el("button", "up-details", `${t("upg.details")} ↗`);
+  more.type = "button";
+  more.dataset.buy = "details";
+  s.append(list, more);
   return s;
 }
 
@@ -203,12 +294,14 @@ export function mountLeftPanel(
       const state = getState();
       const room = state.site.rooms[0]!;
       const next = el("div");
-      next.append(summary(state, room));
-      const sel = section(t("panel.selected"));
       const target = resolveSelection(room, getSelected());
-      if (!target) sel.append(el("p", "dim", t("panel.none")));
-      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack) : target.kind === "clim" ? climCard(target.clim) : switchCard(state, room, target.sw)));
-      next.append(sel, investments(state));
+      if (target) {
+        const sel = section(t("panel.selected"));
+        sel.classList.add("selected");
+        sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack) : target.kind === "clim" ? climCard(target.clim) : switchCard(state, room, target.sw)));
+        next.append(sel);
+      }
+      next.append(summary(state, room), money(state), upgradesList(state));
       if (next.innerHTML === last) return;
       last = next.innerHTML;
       root.replaceChildren(...next.childNodes);
