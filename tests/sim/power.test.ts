@@ -22,7 +22,7 @@ test("a new game starts with one empty room and the design's values", () => {
   expect(room.clims).toEqual([]);
   expect(s.site.capKw).toBe(48);
   expect(s.cash).toBe(CONFIG.startCash);
-  expect(s.reputation).toBe(50);
+  expect(s.reputation).toBe(CONFIG.startReputation);
   expect(s.minute).toBe(480);
 });
 

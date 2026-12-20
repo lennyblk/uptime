@@ -15,9 +15,9 @@ function signed() {
   return s;
 }
 
-test("a new game starts with 30 000 and three goals to chase", () => {
+test("a new game starts with 100 000 and three goals to chase", () => {
   const s = createGameState();
-  expect(CONFIG.startCash).toBe(30000);
+  expect(CONFIG.startCash).toBe(100000);
   expect(activeGoals(s).map((g) => g.id)).toEqual(GOALS.slice(0, 3).map((g) => g.id));
 });
 

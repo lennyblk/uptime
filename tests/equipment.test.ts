@@ -18,8 +18,8 @@ test("config holds the design's starting values", () => {
   expect(CONFIG.heatCell).toBe(2);
   expect(CONFIG.network).toEqual({ w: 5, h: 10 });
   expect(CONFIG.startCapKw).toBe(48);
-  expect(CONFIG.startCash).toBe(30000);
-  expect(CONFIG.startReputation).toBe(50);
+  expect(CONFIG.startCash).toBe(100000);
+  expect(CONFIG.startReputation).toBe(60);
   expect(CONFIG.kwhPrice).toBe(0.6);
   expect(CONFIG.speeds).toEqual([0, 1, 4, 16]);
   expect(CONFIG.heat).toEqual({ ambient: 24, start: 24, src: 0.9, diff: 0.12, leak: 0.003, pull: 0.3, climTarget: 18, warnC: 27, throttleC: 32 });
