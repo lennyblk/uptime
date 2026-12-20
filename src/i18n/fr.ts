@@ -423,6 +423,7 @@ export const fr = {
   "rack.removeWhyClient": "attention : le client perd ce serveur, son contrat en souffrira.",
   "card.openRack": "ouvrir la baie",
   "card.faults": "en panne",
+  "rack.rebootOkWhy": "le serveur marche : un redémarrage le coupe {min} min pour rien. utile seulement s'il est gelé.",
 } as const;
 
 export type Key = keyof typeof fr;

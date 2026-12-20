@@ -193,6 +193,8 @@ function selection(): { rack: Rack | null; server: Server | null; clim: Clim | n
 
 function actionSet(): ActionSet | null {
   const { rack, server, clim } = selection();
+  // a rack and its servers are handled in the rack window
+  if (rack && !carrying) return null;
   const sw = room.switches.find((s) => s.id === selectedId);
   const list = sw ? switchActions(sw) : actionsFor(state, rack, server, clim, carrying);
   if (list.length === 0) return null;

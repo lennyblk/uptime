@@ -249,9 +249,8 @@ export function openRackWindow(
       el("span", c ? "cold" : computing(rack, s) ? "gold" : "dim", c ? `${c.client} #${c.no}` : computing(rack, s) ? t("card.computing") : t("card.free")));
     const out: HTMLElement[] = [back, headLine];
     if (s.fault) out.push(el("p", "alert", `${t(`fault.${s.fault.kind}` as Key)}${s.fault.until !== null ? ` · ${t("rack.until")} ${Math.max(0, Math.ceil(s.fault.until - state.minute))} min` : ""}`));
-    // repairs only when something is wrong
-    if (s.fault?.kind === "freeze" && !busy) out.push(option("repair", t("action.reboot"), t("rack.rebootWhy", { min: FAULTS.rebootMinutes }),
-      button(t("action.reboot"), () => run({ kind: "reboot", serverId: s.id }))));
+    if (s.fault?.kind !== "part") out.push(option("repair", t("action.reboot"), t(s.fault?.kind === "freeze" ? "rack.rebootWhy" : "rack.rebootOkWhy", { min: FAULTS.rebootMinutes }),
+      button(t("action.reboot"), () => run({ kind: "reboot", serverId: s.id }), { disabled: busy })));
     if (s.fault?.kind === "part" && !busy) {
       const stocked = state.spares > 0;
       out.push(option("repair", t("action.replace"), t(stocked ? "rack.replaceStockWhy" : "rack.replaceWhy", { min: stocked ? UPGRADES.spareReplaceMinutes : FAULTS.replaceMinutes }),
@@ -268,7 +267,8 @@ export function openRackWindow(
       button(`▼ ${t("card.down")}`, () => run({ kind: "reorder", serverId: s.id, index: order - 1 }), { disabled: order === 0 })));
     out.push(option("danger", t("card.remove"), t(c ? "rack.removeWhyClient" : "rack.removeWhy"),
       button(`${t("card.remove")} · +${fmtEur(SERVERS[s.kind].price * CONFIG.refundRatio)}`, () => run({ kind: "remove", serverId: s.id }), { cls: "danger" })));
-    return out;
+    // the rack's own options stay at hand under the server's
+    return [...out, el("h3", "dim rack-sub", t("rack.optionsRack")), ...rackOptions(state, room, rack).slice(1)];
   }
 
   function close(): void {

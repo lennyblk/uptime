@@ -430,3 +430,4 @@ h2 { margin: 0 0 8px; font: inherit; }
 .open-rack { margin-top: 8px; width: 100%; padding: 6px; font: inherit; color: var(--cold); background: none; border: 1px solid color-mix(in srgb, var(--cold) 50%, transparent); border-radius: var(--r1); cursor: pointer; }
 .open-rack:hover { background: color-mix(in srgb, var(--cold) 10%, transparent); }
 #left .gold { color: var(--gold); }
+.rack-sub { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }

@@ -425,4 +425,5 @@ export const en: Record<Key, string> = {
   "rack.removeWhyClient": "careful: the client loses this server, its contract will suffer.",
   "card.openRack": "open the rack",
   "card.faults": "broken",
+  "rack.rebootOkWhy": "the server works: a restart turns it off {min} min for nothing. only useful when frozen.",
 };
