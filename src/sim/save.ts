@@ -2,12 +2,11 @@ import { CONFIG } from "../data/config";
 import { inside, taken } from "./actions";
 import { createMarket } from "./market";
 import { createRecruits, techsToStaff } from "./staff";
-import { createAi } from "./ai";
 import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
 const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
-const VERSION = 5;
+const VERSION = 6;
 
 // MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
 // When the save format changes: bump VERSION and add the step from the
@@ -32,7 +31,22 @@ export const MIGRATIONS: Record<number, Migration> = {
     return { ...s, nextId: ids.nextId, staff, recruits: createRecruits(ids.rng) };
   },
   // 4 → 5: the AI platform, not launched yet.
-  4: (s) => ({ ...s, ai: createAi() }),
+  4: (s) => ({ ...s, ai: { launched: false, since: 0, price: "mid", users: 0, level: 1, training: null, history: [], earned: 0 } }),
+  // 5 → 6: several AI services, one per market. A platform already running
+  // becomes a chat assistant, and its racks serve it.
+  5: (s) => {
+    const old = s.ai ?? {};
+    const id = s.nextId;
+    const products = old.launched ? [{ id, kind: "llm", name: "Nexora", since: old.since ?? 0, price: old.price ?? "mid", users: old.users ?? 0, level: old.level ?? 1, training: old.training ?? null, history: old.history ?? [], earned: old.earned ?? 0 }] : [];
+    const rooms = s.site.rooms.map((room: Room) => ({
+      ...room,
+      racks: room.racks.map((r) => {
+        const { ai, ...rest } = r as Room["racks"][number] & { ai?: unknown };
+        return (ai as unknown) === true && old.launched ? { ...rest, ai: id } : rest;
+      }),
+    }));
+    return { ...s, nextId: old.launched ? id + 1 : id, ai: { products }, site: { ...s.site, rooms } };
+  },
 };
 
 function grownBox(room: Room): Room["net"] {

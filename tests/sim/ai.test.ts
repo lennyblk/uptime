@@ -1,17 +1,17 @@
 import { expect, test } from "vitest";
-import { AI } from "../../src/data/ai";
+import { AI, AI_KINDS, AI_MARKETS, type AiKind } from "../../src/data/ai";
 import { CONTRACTS } from "../../src/data/contracts";
 import { addServer, placeRack } from "../../src/sim/actions";
-import { aiCapacity, aiDemand, aiLoad, aiPerHour, launchAi, perUserHour, setAi, stepAi, trainAi } from "../../src/sim/ai";
+import { aiCapacity, aiDemand, aiLoad, aiPerHour, launchAi, perUserHour, productPerHour, setAi, stepAi, trainAi } from "../../src/sim/ai";
 import { setCompute } from "../../src/sim/compute";
 import { netPerHour, offerEstimate } from "../../src/sim/contracts";
 import { deserialize, serialize } from "../../src/sim/save";
-import { createGameState, type GameState } from "../../src/sim/state";
+import { createGameState, type AiProduct, type GameState } from "../../src/sim/state";
 
 // a game with enough clients to launch, and one plugged-in rack of free GPUs
 function game(gpus = 2): GameState {
   const s = createGameState(5);
-  s.cash = 1e6;
+  s.cash = 1e7;
   s.reputation = 100;
   const room = s.site.rooms[0]!;
   placeRack(s, room, 20, 20);
@@ -22,29 +22,38 @@ function game(gpus = 2): GameState {
 }
 const rack = (s: GameState) => s.site.rooms[0]!.racks[0]!;
 const run = (s: GameState, minutes: number) => { for (let i = 0; i < minutes; i++) { s.minute++; stepAi(s); } };
+const launch = (s: GameState, kind: AiKind = "llm"): AiProduct => launchAi(s, kind) as AiProduct;
 
-test("launching needs enough clients and money, once", () => {
+test("one service per market, each with a made-up name, launched once enough clients are signed", () => {
   const s = game();
-  s.site.rooms[0]!.racks[0]!.servers = s.site.rooms[0]!.racks[0]!.servers.filter((x) => x.contractId === null);
-  expect(launchAi(s)).toBe("locked");
+  rack(s).servers = rack(s).servers.filter((x) => x.contractId === null);
+  expect(launchAi(s, "llm")).toBe("locked");
   const ok = game();
   const cash = ok.cash;
-  expect(launchAi(ok)).toBeNull();
-  expect(ok.cash).toBe(cash - AI.launchPrice);
-  expect(launchAi(ok)).toBeNull();
-  expect(ok.cash).toBe(cash - AI.launchPrice);
+  const llm = launch(ok);
+  expect(ok.cash).toBe(cash - AI_MARKETS.llm.launchPrice);
+  expect(llm.name).toMatch(/^[A-Z][a-z]+$/);
+  expect(launchAi(ok, "llm")).toBe("locked");
+  const others = (["image", "compute", "voice"] as const).map((k) => launch(ok, k));
+  expect(new Set([llm, ...others].map((p) => p.name)).size).toBe(4);
+  expect(ok.ai.products.map((p) => p.kind)).toEqual(["llm", "image", "compute", "voice"]);
 });
 
-test("only free, healthy servers of a platform rack serve it, and a rack mines or serves, not both", () => {
+test("a rack serves one service, or mines, never both", () => {
   const s = game(2);
-  expect(aiCapacity(s)).toBe(0);
-  setAi(rack(s), true);
-  expect(aiCapacity(s)).toBe(2 * AI.capacity.gpu);
+  const llm = launch(s);
+  const img = launch(s, "image");
+  expect(aiCapacity(s, llm)).toBe(0);
+  setAi(rack(s), llm.id);
+  expect(aiCapacity(s, llm)).toBe(2 * AI_MARKETS.llm.capacity.gpu);
+  setAi(rack(s), img.id);
+  expect(aiCapacity(s, llm)).toBe(0);
+  expect(aiCapacity(s, img)).toBe(2 * AI_MARKETS.image.capacity.gpu);
   rack(s).servers[0]!.fault = { kind: "freeze", since: s.minute, until: null };
-  expect(aiCapacity(s)).toBe(AI.capacity.gpu);
+  expect(aiCapacity(s, img)).toBe(AI_MARKETS.image.capacity.gpu);
   setCompute(s, rack(s), true);
   expect(rack(s).ai).toBeUndefined();
-  setAi(rack(s), true);
+  setAi(rack(s), llm.id);
   expect(rack(s).compute).toBeUndefined();
   // its servers are not offered to clients
   expect(offerEstimate(s, { id: 1, client: "x", kind: "gpu", count: 1, perHour: 120, days: 1, expiresAt: 0, sla: false }).missing).toBe(1);
@@ -52,75 +61,86 @@ test("only free, healthy servers of a platform rack serve it, and a rack mines o
 
 test("subscribers come towards the market, pay for what is served, and the money counts in the net", () => {
   const s = game(3);
-  setAi(rack(s), true);
-  launchAi(s);
-  expect(s.ai.users).toBe(0);
+  const p = launch(s);
+  setAi(rack(s), p.id);
   run(s, 24 * 60);
-  expect(s.ai.users).toBeGreaterThan(aiDemand(s) * 0.8);
-  expect(aiLoad(s)).toBeLessThan(1);
-  expect(aiPerHour(s)).toBeCloseTo(s.ai.users * perUserHour("mid"), 6);
-  expect(s.ai.earned).toBeGreaterThan(0);
-  expect(s.ai.history.length).toBeGreaterThanOrEqual(23);
+  expect(p.users).toBeGreaterThan(aiDemand(s, p) * 0.8);
+  expect(aiLoad(s, p)).toBeLessThan(1);
+  expect(productPerHour(s, p)).toBeCloseTo(p.users * perUserHour("llm", "mid"), 6);
+  expect(aiPerHour(s)).toBe(productPerHour(s, p));
+  expect(p.earned).toBeGreaterThan(0);
+  expect(p.history.length).toBeGreaterThanOrEqual(23);
   const before = netPerHour(s);
-  setAi(rack(s), false);
+  setAi(rack(s), null);
   expect(netPerHour(s)).toBeLessThan(before);
 });
 
 test("a cheaper price draws more people, a dearer one fewer; a better model draws more", () => {
   const s = game();
-  launchAi(s);
-  expect(aiDemand(s, "low")).toBeGreaterThan(aiDemand(s, "mid"));
-  expect(aiDemand(s, "high")).toBeLessThan(aiDemand(s, "mid"));
-  const mid = aiDemand(s);
-  s.ai.level = 3;
-  expect(aiDemand(s)).toBeGreaterThan(mid);
-  // word of mouth grows it with time, up to a ceiling
-  s.ai.level = 1;
+  const p = launch(s);
+  expect(aiDemand(s, p, "low")).toBeGreaterThan(aiDemand(s, p, "mid"));
+  expect(aiDemand(s, p, "high")).toBeLessThan(aiDemand(s, p, "mid"));
+  const mid = aiDemand(s, p);
+  p.level = 3;
+  expect(aiDemand(s, p)).toBeGreaterThan(mid);
+  p.level = 1;
   s.minute += 1440 * 100;
-  expect(aiDemand(s)).toBeCloseTo(mid * AI.wordOfMouthMax, 6);
+  expect(aiDemand(s, p)).toBeCloseTo(mid * AI.wordOfMouthMax, 6);
 });
 
 test("an overloaded service loses subscribers until it can serve them", () => {
   const s = game(1);
-  setAi(rack(s), true);
-  launchAi(s);
-  s.ai.users = 3 * aiCapacity(s);
-  const before = s.ai.users;
+  const p = launch(s);
+  setAi(rack(s), p.id);
+  p.users = 3 * aiCapacity(s, p);
+  const before = p.users;
   run(s, 60);
-  expect(s.ai.users).toBeLessThan(before);
-  expect(aiPerHour(s)).toBeCloseTo(aiCapacity(s) * perUserHour("mid"), 6);
+  expect(p.users).toBeLessThan(before);
+  expect(productPerHour(s, p)).toBeCloseTo(aiCapacity(s, p) * perUserHour("llm", "mid"), 6);
 });
 
 test("training costs money and capacity for a while, then the model is better", () => {
   const s = game(2);
-  setAi(rack(s), true);
-  launchAi(s);
-  const cap = aiCapacity(s);
+  const p = launch(s);
+  setAi(rack(s), p.id);
+  const cap = aiCapacity(s, p);
   const cash = s.cash;
-  expect(trainAi(s)).toBeNull();
+  expect(trainAi(s, p)).toBeNull();
   expect(s.cash).toBe(cash - AI.levels[1]!.price);
-  expect(aiCapacity(s)).toBeCloseTo(cap * (1 - AI.trainingTakes), 6);
-  expect(trainAi(s)).toBeNull(); // already training: nothing happens
+  expect(aiCapacity(s, p)).toBeCloseTo(cap * (1 - AI.trainingTakes), 6);
+  expect(trainAi(s, p)).toBeNull();
   expect(s.cash).toBe(cash - AI.levels[1]!.price);
   run(s, AI.levels[1]!.hours * 60);
-  expect(s.ai.level).toBe(2);
-  expect(s.ai.training).toBeNull();
-  expect(aiCapacity(s)).toBe(cap);
+  expect(p.level).toBe(2);
+  expect(p.training).toBeNull();
+  expect(aiCapacity(s, p)).toBe(cap);
 });
 
-test("at mid price a full GPU earns more than a client pays, at the risk of finding subscribers", () => {
-  expect(AI.capacity.gpu * perUserHour("mid")).toBeGreaterThan(CONTRACTS.perServerHour.gpu);
-  expect(AI.capacity.gpu * perUserHour("mid")).toBeLessThan(CONTRACTS.perServerHour.gpu * 1.5);
+test("each market's best server, full at mid price, earns about what a client pays for it", () => {
+  for (const kind of AI_KINDS) {
+    const m = AI_MARKETS[kind];
+    for (const k of ["web", "storage", "gpu"] as const) {
+      const earns = m.capacity[k] * perUserHour(kind, "mid");
+      expect(earns, `${kind} ${k}`).toBeLessThan(CONTRACTS.perServerHour[k] * 1.5);
+    }
+    const best = Math.max(...(["web", "storage", "gpu"] as const).map((k) => (m.capacity[k] * perUserHour(kind, "mid")) / CONTRACTS.perServerHour[k]));
+    expect(best, kind).toBeGreaterThan(0.6);
+  }
 });
 
-test("the platform survives a save, and an old save gets one not launched", () => {
+test("the services survive a save; an old running platform becomes a chat assistant with its racks", () => {
   const s = game(2);
-  setAi(rack(s), true);
-  launchAi(s);
+  const p = launch(s);
+  setAi(rack(s), p.id);
   run(s, 120);
   expect(serialize(deserialize(serialize(s))!)).toBe(serialize(s));
-  const v4 = JSON.parse(serialize(createGameState(5)));
-  delete v4.state.ai;
-  v4.version = 4;
-  expect(deserialize(JSON.stringify(v4))!.ai.launched).toBe(false);
+  const v5 = JSON.parse(serialize(createGameState(5)));
+  v5.version = 5;
+  v5.state.ai = { launched: true, since: 0, price: "high", users: 1234, level: 2, training: null, history: [], earned: 50 };
+  v5.state.site.rooms[0].racks = [{ id: 77, no: 1, x: 20, y: 20, servers: [], hot: false, link: 0, ai: true }];
+  const back = deserialize(JSON.stringify(v5))!;
+  const [only] = back.ai.products;
+  expect(only).toMatchObject({ kind: "llm", price: "high", users: 1234, level: 2, earned: 50 });
+  expect(back.site.rooms[0]!.racks[0]!.ai).toBe(only!.id);
+  expect(back.nextId).toBe(only!.id + 1);
 });

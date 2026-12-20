@@ -1,4 +1,4 @@
-import { rackAiCapacity, serving } from "../sim/ai";
+import { productOf, rackAiCapacity, serving } from "../sim/ai";
 import { COIN_IDS, COINS, type CoinId } from "../data/compute";
 import { CONFIG } from "../data/config";
 import { FAULTS } from "../data/faults";
@@ -27,7 +27,7 @@ export type RackOp =
   | { kind: "add"; server: ServerKind }
   | { kind: "plug"; target: number }
   | { kind: "mine"; coin: CoinId | null }
-  | { kind: "ai"; on: boolean }
+  | { kind: "ai"; product: number | null }
   | { kind: "watchdog" | "firewall" | "market" | "aiwin" };
 
 // The rack window: the rack drawn on the left, servers dragged to reorder and
@@ -80,7 +80,7 @@ export function openRackWindow(
     // rebuilt when what is shown changes shape; live figures are refreshed in place
     const next = JSON.stringify([
       picked, tab, rack.servers.map((s) => [s.id, s.contractId, s.fault?.kind ?? "", s.fault?.until === null]),
-      rack.compute, rack.coin, rack.ai, state.ai.launched, rack.watchdog, rack.firewall, rack.link, state.monitoring,
+      rack.compute, rack.coin, rack.ai, state.ai.products.map((p) => p.id), rack.watchdog, rack.firewall, rack.link, state.monitoring,
       getRoom().switches.length, KINDS.map((k) => checkAddServer(state, getRoom(), ...inside(rack), k)),
       state.cash >= NET.firewallPrice, state.cash >= UPGRADES.watchdog.price, soldServers(state) >= UPGRADES.watchdog.unlock,
       getRoom().racks.map((r) => [r.id, rackU(r)]),
@@ -245,15 +245,17 @@ export function openRackWindow(
         button(`${t("action.market")} ↗`, () => run({ kind: "market" }))));
     }
     // the AI platform
-    if (rack.ai) {
+    const owner = productOf(state, rack);
+    const others = state.ai.products.filter((p) => p.id !== rack.ai).map((p) =>
+      button(`→ ${p.name}`, () => run({ kind: "ai", product: p.id }), { disabled: linkOf(rack) === null, cls: "ai-btn", title: t(`ai.kind.${p.kind}` as Key) }));
+    if (owner) {
       const seats = el("span", "ai big");
       live.push(() => { seats.textContent = t("ai.capacity", { n: fmtNum(Math.round(rackAiCapacity(getState(), rack))) }); });
-      out.push(option("ai", t("rack.aiOn"), t("rack.aiWhy"), seats,
-        button(t("ai.take"), () => run({ kind: "ai", on: false })),
+      out.push(option("ai", `${t("rack.aiOn")} ${owner.name}`, t("rack.aiWhy"), seats, ...others,
+        button(t("ai.take"), () => run({ kind: "ai", product: null })),
         button(`${t("rack.aiOpen")} ↗`, () => run({ kind: "aiwin" }))));
     } else {
-      out.push(option("ai", t("rack.aiTitle"), state.ai.launched ? t("rack.aiWhy") : t("rack.aiLocked"),
-        ...(state.ai.launched ? [button(t("ai.give"), () => run({ kind: "ai", on: true }), { disabled: linkOf(rack) === null, cls: "ai-btn" })] : []),
+      out.push(option("ai", t("rack.aiTitle"), others.length ? t("rack.aiWhy") : t("rack.aiLocked"), ...others,
         button(`${t("rack.aiOpen")} ↗`, () => run({ kind: "aiwin" }))));
     }
     // network

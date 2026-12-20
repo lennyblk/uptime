@@ -4,8 +4,7 @@ import type { CoinId } from "../data/compute";
 import type { Rect } from "./geometry";
 import { createMarket } from "./market";
 import { createRecruits } from "./staff";
-import { createAi } from "./ai";
-import type { AiPrice } from "../data/ai";
+import type { AiKind, AiPrice } from "../data/ai";
 import type { Role } from "../data/staff";
 
 // Why an action was refused, in the order the checks run.
@@ -41,12 +40,17 @@ export interface Rack {
   firewall?: boolean;
   compute?: boolean; // its free servers mine, never serve a contract
   coin?: CoinId; // what they mine
-  ai?: boolean; // its free servers serve the player's AI platform
+  ai?: number; // id of the player's AI product its free servers serve
 }
 
-// The player's own AI service.
+// The player's own AI services, one per market.
 export interface AiPlatform {
-  launched: boolean;
+  products: AiProduct[];
+}
+export interface AiProduct {
+  id: number;
+  kind: AiKind;
+  name: string; // made up at launch
   since: number; // minute launched
   price: AiPrice;
   users: number; // subscribers
@@ -280,7 +284,7 @@ export function createGameState(seed = 1): GameState {
     goalsDone: [],
     stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, computeEarned: 0 },
     market: createMarket(seed),
-    ai: createAi(),
+    ai: { products: [] },
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

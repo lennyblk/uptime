@@ -299,7 +299,7 @@ h2 { margin: 0 0 8px; font: inherit; }
 .goal { border: 1px solid var(--line2); border-radius: var(--r2); padding: 8px 12px; margin-bottom: 8px; }
 .goal-bar { height: 4px; margin-top: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .goal-bar > i { display: block; height: 100%; background: var(--cold); }
-.toasts { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toasts { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 17; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .toast { padding: 12px 16px; color: var(--panel); background: var(--cold); border-radius: var(--r2); font-weight: 600; pointer-events: none; }
 
 .unet { display: flex; gap: 8px; align-items: center; margin-top: 4px; width: 100%; }
@@ -619,3 +619,49 @@ h2 { margin: 0 0 8px; font: inherit; }
 .aiwin .act { padding: 5px 10px; font: inherit; font-size: 11px; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r1); cursor: pointer; }
 .aiwin .act:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 860px) { .ai-stats { grid-template-columns: 1fr 1fr; } .ai-cols { grid-template-columns: 1fr; } }
+
+/* every window: wide rather than tall, rounded on all four corners even when it scrolls */
+.modal, .modal.market, .rackwin, .teamwin, .upgwin, .aiwin { width: min(1200px, 95vw); max-height: 88vh; clip-path: inset(0 round var(--r3)); }
+.upg-grid { grid-template-columns: repeat(4, 1fr); }
+/* market: chart on the left, what to mine on the right */
+.modal.market { display: grid; grid-template-columns: 1.7fr 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "head head" "coins lower" "chart lower" "foot foot"; column-gap: 24px; }
+.modal.market > .modal-head { grid-area: head; }
+.modal.market > .coins { grid-area: coins; }
+.modal.market > .chartbox { grid-area: chart; }
+.modal.market > .market-lower { grid-area: lower; grid-template-columns: 1fr; align-content: start; overflow-y: auto; max-height: 64vh; padding-right: 4px; }
+.modal.market > .modal-foot { grid-area: foot; }
+/* AI: tabs, a card per market, a row of panels per service, a grid of racks */
+.ai-tabs { flex-wrap: wrap; }
+.rack-tab.ai.on { color: var(--ai); border-bottom-color: var(--ai); }
+.ai-lock { padding: 10px 14px; border: 1px dashed var(--line2); border-radius: var(--r2); }
+.ai-markets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.ai-market { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #1a1c18; border: 1px solid var(--line2); border-radius: var(--r3); }
+.ai-market.on { border-color: color-mix(in srgb, var(--ai) 40%, transparent); }
+.ai-market .ucard-facts { flex-wrap: wrap; gap: 8px 18px; }
+.pill.ai { color: var(--ai); border-color: color-mix(in srgb, var(--ai) 45%, transparent); }
+.ai-cols3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; align-items: stretch; }
+.ai-cols3 .ai-canvas { height: 190px; }
+.ai-prices { grid-template-columns: 1fr; }
+.ai-price { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 8px 10px; }
+.ai-racks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ai-rack { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: #1a1c18; border: 1px solid var(--line2); border-radius: var(--r2); }
+.ai-rack.on { border-color: color-mix(in srgb, var(--ai) 40%, transparent); }
+.ai-rack-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-rack-top .hi { margin-right: auto; }
+.ai-rack-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.aiwin .act { padding: 4px 10px; font: inherit; font-size: 11px; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r1); cursor: pointer; }
+.aiwin .act.ai-give:enabled { color: var(--ai); border-color: color-mix(in srgb, var(--ai) 50%, transparent); }
+.chip.dim { color: var(--dim); }
+@media (max-width: 1000px) { .ai-markets, .upg-grid { grid-template-columns: 1fr 1fr; } .ai-cols3 { grid-template-columns: 1fr; } .ai-racks { grid-template-columns: 1fr 1fr; } .modal.market { grid-template-columns: 1fr; grid-template-areas: "head" "coins" "chart" "lower" "foot"; } }
+.ai-racks { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ai-rack { gap: 8px; padding: 10px 12px; }
+.modal { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+@media (max-width: 1000px) { .ai-racks { grid-template-columns: 1fr 1fr; } }
+.ai-legend { white-space: nowrap; }
+/* market racks, in the narrow right column: name and pay on top, coins and the switch below */
+.modal.market .rack-line { grid-template-columns: 1fr auto; grid-template-areas: "name earn" "pick stop"; row-gap: 8px; }
+.modal.market .rack-line > .rack-name { grid-area: name; }
+.modal.market .rack-line > .rack-earn { grid-area: earn; white-space: nowrap; }
+.modal.market .rack-line > .pick { grid-area: pick; }
+.modal.market .rack-line > .stop { grid-area: stop; }
+.modal.market .market-lower { overflow-x: hidden; }

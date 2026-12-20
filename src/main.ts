@@ -313,14 +313,20 @@ let upgWin: ReturnType<typeof openUpgrades> | null = null;
 
 // The AI platform window.
 let aiWin: ReturnType<typeof openAi> | null = null;
-function showAi(): void {
+function showAi(productId?: number): void {
   if (aiWin) return;
+  const product = (id: number) => state.ai.products.find((p) => p.id === id);
   aiWin = openAi(() => state, {
-    launch() { const r = launchAi(state); if (r) pushLog(state, r); refresh(); },
-    price(p) { setAiPrice(state, p); refresh(); },
-    train() { const r = trainAi(state); if (r) pushLog(state, r); refresh(); },
-    rack(id, on) { const r = room.racks.find((x) => x.id === id); if (r) setAi(r, on); refresh(); },
-  }, () => { aiWin = null; });
+    launch(kind) {
+      const r = launchAi(state, kind);
+      refresh();
+      if (typeof r === "string") { pushLog(state, r); return null; }
+      return r.id;
+    },
+    price(id, p) { const x = product(id); if (x) setAiPrice(x, p); refresh(); },
+    train(id) { const x = product(id); const r = x ? trainAi(state, x) : null; if (r) pushLog(state, r); refresh(); },
+    rack(id, to) { const r = room.racks.find((x) => x.id === id); if (r) setAi(r, to); refresh(); },
+  }, () => { aiWin = null; }, productId);
 }
 
 // The team window: who works here, and who could.
@@ -358,8 +364,8 @@ function rackOp(rackId: number, o: RackOp): void {
   else if (o.kind === "watchdog") refused = buyWatchdog(state, rack);
   else if (o.kind === "firewall") refused = buyFirewall(state, rack);
   else if (o.kind === "market") showMarket(rack.compute ? coinOf(rack) : undefined);
-  else if (o.kind === "ai") setAi(rack, o.on);
-  else if (o.kind === "aiwin") showAi();
+  else if (o.kind === "ai") setAi(rack, o.product);
+  else if (o.kind === "aiwin") { rackWin?.close(); showAi(rack.ai); }
   if (refused) pushLog(state, refused);
   refresh();
 }
