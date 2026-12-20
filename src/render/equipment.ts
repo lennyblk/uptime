@@ -1,4 +1,6 @@
 import { NET } from "../data/network";
+import { COINS } from "../data/compute";
+import { coinOf } from "../sim/compute";
 import { linkOf, portsOf, portsUsed, uplinkCapacity, uplinkGbps } from "../sim/network";
 import { CLIM, RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { fmtKw, fmtTemp, t } from "../i18n";
@@ -100,6 +102,13 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   ctx.lineWidth = state === "selected" ? 2 : 1;
   ctx.stroke();
   const sold = rack.servers.flatMap((s) => (s.contractId === null ? [] : [clients.get(s.contractId)]));
+  // a mining rack wears a gold frame
+  if (rack.compute && state !== "selected" && !hot) {
+    ctx.strokeStyle = P.gold;
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, x, y, w, h, 6 * cam.zoom);
+    ctx.stroke();
+  }
   if (sold.length > 0 && sold.every((c) => c?.grouped) && state !== "selected" && !hot) {
     ctx.save();
     ctx.shadowColor = P.cold;
@@ -142,7 +151,34 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     const client = contract?.client;
     const color = SERVER_COLOR[b.kind];
     const fault = rack.servers.find((s) => s.id === b.serverId)?.fault;
-    if (client !== undefined) {
+    const mining = rack.compute && client === undefined && !fault && linkOf(rack) !== null;
+    if (mining) {
+      // at work: gold, with stripes running across it
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx + 2, top, sw - 4, bh);
+      ctx.clip();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = P.gold;
+      ctx.fillRect(sx + 2, top, sw - 4, bh);
+      ctx.globalAlpha = 0.35;
+      const step = Math.max(6, 8 * cam.zoom);
+      const run = ((performance.now() / 40) % step);
+      ctx.strokeStyle = P.gold;
+      ctx.lineWidth = Math.max(1, step / 4);
+      ctx.beginPath();
+      for (let k = -bh - step; k < sw + bh; k += step) {
+        ctx.moveTo(sx + k + run, top + bh);
+        ctx.lineTo(sx + k + run + bh, top);
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = P.gold;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
+      ctx.fillStyle = color; // its kind, on the edge
+      ctx.fillRect(sx + 2, top, Math.max(2, sw * 0.05), bh);
+    } else if (client !== undefined) {
       ctx.globalAlpha = fault && fault.until !== null ? 0.45 : 1; // off: rebooting or moving
       ctx.fillStyle = color;
       ctx.fillRect(sx + 2, top, sw - 4, bh);
@@ -160,13 +196,16 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     // which stays readable far out so a contract can be spotted without zooming
     const bandFs = Math.min(Math.max(fs, 8), Math.floor(bh - 2));
     if (bandFs >= 6) {
-      ctx.fillStyle = client !== undefined ? P.bg : color;
+      ctx.fillStyle = client !== undefined ? P.bg : mining ? P.gold : color;
       setFont(ctx, bandFs);
       const room = sw - 4 - Math.max(2, pad * 0.6) * 2;
       const x0 = sx + 2 + Math.max(2, pad * 0.6);
       const kind = t(`short.${b.kind}`);
       const tag = contract ? `#${contract.no}` : "";
-      const options = contract ? [`${kind} · ${client} ${tag}`, `${client} ${tag}`, tag] : text ? [kind] : [];
+      const coin = COINS[coinOf(rack)].ticker;
+      const options = contract ? [`${kind} · ${client} ${tag}`, `${client} ${tag}`, tag]
+        : mining ? [`${kind} · ${t("card.computing")} ${coin}`, `${t("card.computing")} ${coin}`, coin]
+        : text ? [kind] : [];
       const label = options.find((o) => ctx.measureText(o).width <= room);
       if (label) ctx.fillText(label, x0, top + bh / 2);
     }
