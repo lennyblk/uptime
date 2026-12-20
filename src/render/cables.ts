@@ -100,35 +100,67 @@ export function railPath(from: Rect, to: Rect, source: number): Pt[] {
   return [[x0, fy], [trunk, fy], [trunk, rail], [tx, rail], [tx, to.y]];
 }
 
-// Every cable leaving the box, each on a port of its own: on the side facing
-// its end, ports spread down that side in the order of where the cables go, so
-// none crosses another. Each takes its own lane out: the cables going up turn
-// from the top port inward, those going down from the bottom one.
+// Every cable leaving the box, laid as a ribbon of parallel lines. Each has a
+// track of its own: the height it runs at towards its end, spread apart when
+// several head for the same height. A track level with the box leaves it
+// straight, from a port at that very height; the others leave from ports
+// stacked at the top or the bottom of the box and turn once, each in a lane of
+// its own, so no two cross.
 export interface BoxEnd {
   rect: Rect;
   kind: "switch" | "rack";
 }
+const TRACK = 0.7; // dots between two parallel cables
+const LANE = 1; // dots between two turning lanes
 export function boxPaths(box: Rect, ends: BoxEnd[]): Pt[][] {
   const [bx] = centre(box);
   const out: Pt[][] = [];
-  const target = (e: BoxEnd) => (e.kind === "switch" ? centre(e.rect)[1] : e.rect.y - 1.2);
+  const aim = (e: BoxEnd) => (e.kind === "switch" ? centre(e.rect)[1] : e.rect.y - 1.2);
   for (const side of [1, -1]) {
     const mine = ends.map((_, i) => i).filter((i) => (centre(ends[i]!.rect)[0] >= bx ? 1 : -1) === side);
-    mine.sort((a, b) => target(ends[a]!) - target(ends[b]!));
+    mine.sort((a, b) => aim(ends[a]!) - aim(ends[b]!) || centre(ends[a]!.rect)[0] * side - centre(ends[b]!.rect)[0] * side);
+    // tracks: cables aiming at the same height spread around it, kept inside a switch they enter
+    const track = new Map<number, number>();
+    for (let k = 0; k < mine.length; ) {
+      let j = k;
+      while (j < mine.length && Math.abs(aim(ends[mine[j]!]!) - aim(ends[mine[k]!]!)) < 0.01) j++;
+      const group = mine.slice(k, j);
+      group.forEach((i, g) => {
+        const e = ends[i]!;
+        let y = aim(e) + (g - (group.length - 1) / 2) * TRACK;
+        if (e.kind === "switch") y = Math.max(e.rect.y + 0.4, Math.min(e.rect.y + e.rect.h - 0.4, y));
+        track.set(i, y);
+      });
+      k = j;
+    }
+    // ports: level with the track when the box allows it, otherwise stacked at the top or bottom
+    const top = box.y + 0.6, bottom = box.y + box.h - 0.6;
+    const above = mine.filter((i) => track.get(i)! < top);
+    const below = mine.filter((i) => track.get(i)! > bottom);
+    const port = new Map<number, number>();
+    above.forEach((i, k) => port.set(i, top + k * TRACK));
+    below.forEach((i, k) => port.set(i, bottom - (below.length - 1 - k) * TRACK));
+    const level = mine.filter((i) => !port.has(i));
+    let floor = above.length > 0 ? top + above.length * TRACK : -Infinity;
+    for (const i of level) {
+      const y = Math.max(track.get(i)!, floor);
+      port.set(i, y);
+      floor = y + TRACK;
+    }
     const x0 = side > 0 ? box.x + box.w : box.x;
-    const ports = mine.map((_, k) => box.y + (box.h * (k + 1)) / (mine.length + 1));
-    const up = mine.filter((i, k) => target(ends[i]!) <= ports[k]!);
-    const down = mine.filter((i, k) => target(ends[i]!) > ports[k]!).reverse();
-    mine.forEach((i, k) => {
+    const turning = (i: number) => Math.abs(port.get(i)! - track.get(i)!) > 0.01;
+    const up = mine.filter((i) => turning(i) && track.get(i)! < port.get(i)!);
+    const down = mine.filter((i) => turning(i) && track.get(i)! > port.get(i)!).reverse();
+    for (const i of mine) {
       const e = ends[i]!;
-      const y0 = ports[k]!;
+      const y0 = port.get(i)!;
+      const ty = track.get(i)!;
       const lane = up.includes(i) ? up.indexOf(i) : down.indexOf(i);
-      const trunk = x0 + side * (1 + lane * 0.8);
-      const ty = target(e);
-      out[i] = e.kind === "switch"
-        ? [[x0, y0], [trunk, y0], [trunk, ty], [side > 0 ? e.rect.x : e.rect.x + e.rect.w, ty]]
-        : [[x0, y0], [trunk, y0], [trunk, ty], [centre(e.rect)[0], ty], [centre(e.rect)[0], e.rect.y]];
-    });
+      const trunk = x0 + side * (1.2 + lane * LANE);
+      const start: Pt[] = turning(i) ? [[x0, y0], [trunk, y0], [trunk, ty]] : [[x0, y0]];
+      const ex = e.kind === "switch" ? (side > 0 ? e.rect.x : e.rect.x + e.rect.w) : centre(e.rect)[0];
+      out[i] = e.kind === "switch" ? [...start, [ex, ty]] : [...start, [ex, ty], [ex, e.rect.y]];
+    }
   }
   return out;
 }

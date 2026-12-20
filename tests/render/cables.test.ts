@@ -53,26 +53,37 @@ test("racks in a row share their source's rail, two sources never do", async () 
   for (let i = 1; i < rb.length; i++) expect(rb[i]![0] === rb[i - 1]![0] || rb[i]![1] === rb[i - 1]![1]).toBe(true);
 });
 
-test("every cable leaves the box on a port of its own, on the side facing its end, without crossing", async () => {
+test("cables leave the box as a ribbon: a port each, in order, straight when level with the box", async () => {
   const { boxPaths } = await import("../../src/render/cables");
   const box = { x: 100, y: 100, w: 5, h: 10 };
-  const sw = (x: number, y: number) => ({ rect: { x, y, w: 4, h: 2 }, kind: "switch" as const });
-  const ends = [sw(120, 80), sw(120, 104), sw(120, 130), sw(60, 90), { rect: { x: 130, y: 60, w: 6, h: 11 }, kind: "rack" as const }, sw(120, 95), sw(120, 140)];
+  const sw = (x: number, y: number) => ({ rect: { x, y, w: 5, h: 3 }, kind: "switch" as const });
+  // three switches on one row above the box, three on a row level with it, one on the left, a rack up top
+  const ends = [sw(120, 80), sw(130, 80), sw(140, 80), sw(120, 104), sw(130, 104), sw(140, 104), sw(60, 104), { rect: { x: 130, y: 60, w: 6, h: 11 }, kind: "rack" as const }];
   const paths = boxPaths(box, ends);
   expect(paths).toHaveLength(ends.length);
   const right = paths.filter((p) => p[0]![0] === box.x + box.w);
-  const left = paths.filter((p) => p[0]![0] === box.x);
-  expect(right).toHaveLength(6);
-  expect(left).toHaveLength(1);
-  // ports inside the side, all different
-  const ys = right.map((p) => p[0]![1]);
-  expect(new Set(ys).size).toBe(ys.length);
-  for (const y of ys) expect(y > box.y && y < box.y + box.h).toBe(true);
-  // ports ordered as their ends: higher port, higher end
+  expect(right).toHaveLength(7);
+  expect(paths[6]![0]![0]).toBe(box.x);
+  // a port each, inside the side
+  const ports = right.map((p) => p[0]![1]);
+  expect(new Set(ports).size).toBe(ports.length);
+  for (const y of ports) expect(y > box.y && y < box.y + box.h).toBe(true);
+  // the height each runs at: distinct, and in the same order as the ports
+  const track = (p: number[][]) => {
+    for (let i = p.length - 1; i > 0; i--) if (p[i]![1] === p[i - 1]![1] && p[i]![0] !== p[i - 1]![0]) return p[i]![1]!;
+    return p[0]![1]!;
+  };
   const byPort = [...right].sort((a, b) => a[0]![1] - b[0]![1]);
-  const endY = (p: number[][]) => p[2]![1]!;
-  for (let k = 1; k < byPort.length; k++) expect(endY(byPort[k]!)).toBeGreaterThanOrEqual(endY(byPort[k - 1]!));
-  // and every one ends where it should
-  expect(paths[0]![paths[0]!.length - 1]).toEqual([120, 81]);
-  expect(paths[4]![paths[4]!.length - 1]).toEqual([133, 60]);
+  const tracks = byPort.map(track);
+  expect(new Set(tracks).size).toBe(tracks.length);
+  for (let k = 1; k < tracks.length; k++) expect(tracks[k]!).toBeGreaterThan(tracks[k - 1]!);
+  // level with the box: one straight line into the switch
+  for (const i of [3, 4, 5]) expect(paths[i]!).toHaveLength(2);
+  expect(paths[3]![1]![0]).toBe(120);
+  // each switch is entered on its side, within its height; the rack from above
+  for (const i of [0, 1, 2, 3, 4, 5]) {
+    const end = paths[i]![paths[i]!.length - 1]!;
+    expect(end[1]! >= ends[i]!.rect.y && end[1]! <= ends[i]!.rect.y + 3).toBe(true);
+  }
+  expect(paths[7]![paths[7]!.length - 1]).toEqual([133, 60]);
 });
