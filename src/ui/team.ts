@@ -1,4 +1,4 @@
-import { STAFF, type Role } from "../data/staff";
+import { ROLES, STAFF, type Role } from "../data/staff";
 import { fmtEur, fmtEurRate, t } from "../i18n";
 import { delayOf, levelOf, siteLevel } from "../sim/staff";
 import type { Employee, GameState, Person } from "../sim/state";
@@ -63,6 +63,7 @@ function status(state: GameState, e: Employee): { text: string; cls: string } {
 export function openTeam(getState: () => GameState, actions: TeamActions, onClose: () => void, first?: Tab): { update(): void; close(): void } {
   let tab: Tab = first ?? (getState().staff.length > 0 ? "team" : "hire");
   let lastKey = "";
+  let role: Role | "all" = "all";
 
   const back = el("div", "modal-back");
   const box = el("div", "modal teamwin");
@@ -101,6 +102,7 @@ export function openTeam(getState: () => GameState, actions: TeamActions, onClos
     return b;
   }
 
+  // the team as a grid of small cards, filtered by job, so it never scrolls far
   function teamTab(state: GameState): void {
     if (state.staff.length === 0) {
       const empty = el("div", "team-empty");
@@ -108,41 +110,59 @@ export function openTeam(getState: () => GameState, actions: TeamActions, onClos
       body.append(empty);
       return;
     }
-    const list = el("div", "staff-list");
-    for (const e of state.staff) {
+    const roles = ROLES.filter((r) => state.staff.some((e) => e.role === r));
+    if (role !== "all" && !roles.includes(role)) role = "all";
+    const filters = el("div", "staff-filters");
+    const chip = (id: Role | "all", label: string, n: number) => {
+      const b = el("button", `staff-filter ${id}${role === id ? " on" : ""}`);
+      b.type = "button";
+      b.append(el("span", "", label), el("span", "dim", String(n)));
+      b.addEventListener("click", () => { role = id; lastKey = ""; update(); });
+      filters.append(b);
+    };
+    chip("all", t("team.all"), state.staff.length);
+    for (const r of roles) chip(r, t(`team.roles.${r}`), state.staff.filter((e) => e.role === r).length);
+    const notes = el("div", "staff-notes");
+    notes.append(el("span", "dim", state.monitoring ? t("team.noteMonitoring") : t("team.noteNoMonitoring")));
+    if (state.siteDev > 0 || state.staff.some((e) => e.role === "dev")) {
+      const site = el("span", "cold", t("team.site", { n: siteLevel(state) }));
+      site.title = t("team.siteWhy");
+      notes.append(site);
+    }
+    body.append(filters, notes);
+    const grid = el("div", "staff-grid");
+    for (const e of state.staff.filter((x) => role === "all" || x.role === role)) {
       const card = el("div", `staff ${e.role}`);
+      const top = el("div", "staff-top");
       const who = el("div", "who");
-      const name = el("div", "hi", e.name);
-      const role = el("div", "dim", `${t(`team.role.${e.role}`)} · ${t("team.level", { n: levelOf(e) })}`);
-      who.append(name, role);
+      who.append(el("div", "hi", e.name), el("div", "dim", `${t(`team.role.${e.role}`)} · ${t("team.level", { n: levelOf(e) })}`));
+      const fire = button("×", "staff-fire", () => actions.fire(e.id));
+      fire.title = `${t("team.fire")} · ${t("team.fireWhy")}`;
+      top.append(avatar(e), who, fire);
       const st = status(state, e);
       const now = el("div", `staff-status ${st.cls}`, st.text);
-      // fatigue gauge: calm, then warm, then worn out
+      // stars in one line: speed, reliability, stamina
+      const mini = el("div", "staff-stars");
+      for (const [k, n, why] of [["team.speedShort", e.speed, t(`team.speedWhy.${e.role}`)], ["team.reliabilityShort", e.reliability, t(`team.reliabilityWhy.${e.role}`)], ["team.staminaShort", e.stamina, t("team.staminaWhy")]] as const) {
+        const one = el("span", "staff-star");
+        one.title = `${t(k.replace("Short", "") as "team.speed")} · ${why}`;
+        one.append(el("span", "dim", t(k)), el("span", "gold", String(n)), el("span", "dim", "★"));
+        mini.append(one);
+      }
       const tired = el("div", "fatigue");
       const bar = el("div", "fatigue-bar");
       const fill = el("div", e.fatigue >= 75 || e.resting ? "alert" : e.fatigue >= 45 ? "heat" : "cold");
       fill.style.width = `${Math.round(e.fatigue)}%`;
       bar.append(fill);
-      tired.append(el("span", "dim", t("team.fatigue")), bar);
-      tired.title = t("team.fatigueWhy");
-      const react = el("div", "dim", e.role === "marketing" || e.role === "dev" ? "" : t("team.reacts", { n: Math.round(delayOf(e)) }));
-      const pay = el("div", "staff-pay");
-      pay.append(el("span", "hi", fmtEur(perMonth(e.wage))), el("span", "dim", ` ${t("team.perMonth")} · ${fmtEurRate(e.wage)}`));
-      const fire = button(t("team.fire"), "minor", () => actions.fire(e.id));
-      fire.title = t("team.fireWhy");
-      card.append(avatar(e), who, skills(e), el("div", "staff-live"), fire);
-      const live = card.querySelector(".staff-live")!;
-      live.append(now, tired, react, pay);
-      list.append(card);
+      tired.append(bar);
+      tired.title = `${t("team.fatigue")} ${Math.round(e.fatigue)} % · ${t("team.fatigueWhy")}`;
+      const foot = el("div", "staff-foot");
+      foot.append(el("span", "hi", `${fmtEur(perMonth(e.wage))} ${t("team.perMonth")}`),
+        el("span", "dim", e.role === "marketing" || e.role === "dev" ? "" : t("team.reacts", { n: Math.round(delayOf(e)) })));
+      card.append(top, now, mini, tired, foot);
+      grid.append(card);
     }
-    body.append(list);
-    const note = el("p", "dim team-note", state.monitoring ? t("team.noteMonitoring") : t("team.noteNoMonitoring"));
-    body.append(note);
-    if (state.siteDev > 0 || state.staff.some((e) => e.role === "dev")) {
-      const site = el("p", "team-note cold", t("team.site", { n: siteLevel(state) }));
-      site.title = t("team.siteWhy");
-      body.append(site);
-    }
+    body.append(grid);
   }
 
   function hireTab(state: GameState): void {
@@ -185,7 +205,7 @@ export function openTeam(getState: () => GameState, actions: TeamActions, onClos
     hireBtn.classList.toggle("on", tab === "hire");
     // rebuilt only when something shown changes
     const key = JSON.stringify([
-      tab, state.cash >= STAFF.hireFee, state.cash >= STAFF.refreshPrice, soldServers(state) >= STAFF.unlock, state.monitoring,
+      tab, role, state.cash >= STAFF.hireFee, state.cash >= STAFF.refreshPrice, soldServers(state) >= STAFF.unlock, state.monitoring,
       state.recruits.list.map((p) => p.name),
       siteLevel(state), state.staff.map((e) => [e.id, e.resting, e.job, Math.round(e.fatigue), levelOf(e), state.minute < e.busyUntil, Math.round(delayOf(e))]),
     ]);

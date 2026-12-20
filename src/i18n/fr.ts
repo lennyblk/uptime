@@ -450,7 +450,7 @@ export const fr = {
   "team.staminaWhy": "se fatigue moins vite. fatigué·e, on est plus lent ; épuisé·e, on s'arrête pour se reposer",
   "team.fatigue": "fatigue",
   "team.fatigueWhy": "monte à chaque tâche, redescend quand il n'y a rien à faire. à 100 %, repos forcé jusqu'à 30 %.",
-  "team.reacts": "intervient en {n} min",
+  "team.reacts": "réagit en {n} min",
   "team.perMonth": "/ mois",
   "team.resting": "en repos",
   "team.onRack": "répare la baie n°{n}",
@@ -634,6 +634,16 @@ export const fr = {
   "tier.next": "{tier} à {need} serveurs sous contrat (record : {have})",
   "tier.max": "tous les clients te sont ouverts",
   "team.noRoom": "serveurs livrés, mais plus de place dans les baies branchées",
+  "team.all": "tous",
+  "team.roles.tech": "techniciens",
+  "team.roles.support": "support",
+  "team.roles.buyer": "achats",
+  "team.roles.assembler": "montage",
+  "team.roles.marketing": "marketing",
+  "team.roles.dev": "site web",
+  "team.speedShort": "rap.",
+  "team.reliabilityShort": "fiab.",
+  "team.staminaShort": "end.",
 } as const;
 
 export type Key = keyof typeof fr;
