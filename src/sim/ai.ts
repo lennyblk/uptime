@@ -1,4 +1,5 @@
 import { AI, AI_MARKETS, AI_NAME_HEADS, AI_NAME_TAILS, type AiKind, type AiPrice } from "../data/ai";
+import { aiDemandBoost } from "./staff";
 import { serverPerf } from "./parts";
 import { CONTRACTS } from "../data/contracts";
 import { COIN_IDS } from "../data/compute";
@@ -39,7 +40,7 @@ export function aiDemand(state: GameState, p: AiProduct, price: AiPrice = p.pric
   const days = Math.max(0, state.minute - p.since) / 1440;
   const word = Math.min(AI.wordOfMouthMax, 1 + days * AI.wordOfMouthPerDay);
   const rep = Math.max(0.3, state.reputation / 100);
-  return AI_MARKETS[p.kind].baseDemand * word * rep * AI.pull[price] * (1 + (p.level - 1) * AI.levelPull);
+  return AI_MARKETS[p.kind].baseDemand * word * rep * AI.pull[price] * (1 + (p.level - 1) * AI.levelPull) * (1 + aiDemandBoost(state));
 }
 
 export const perUserHour = (kind: AiKind, price: AiPrice): number => AI_MARKETS[kind].month[price] / AI.hoursPerMonth;

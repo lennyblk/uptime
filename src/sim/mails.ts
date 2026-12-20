@@ -1,6 +1,6 @@
 import { CONTRACTS } from "../data/contracts";
 import { MAILS } from "../data/mails";
-import { random, serversByContract } from "./contracts";
+import { inGraceOf, random, serversByContract } from "./contracts";
 import { pushLog } from "./log";
 import { changeRep } from "./reputation";
 import type { Contract, GameState, Mail, MailTopic, Refusal, Server } from "./state";
@@ -45,7 +45,7 @@ export function stepMails(state: GameState): void {
   });
 
   for (const c of state.contracts) {
-    if (state.minute <= c.signedAt + CONTRACTS.graceMinutes) continue;
+    if (inGraceOf(state, c)) continue;
     const mine = serversOf(owned, c.id);
     const mails = state.mails.filter((m) => m.contractId === c.id);
     // every breakdown gets written about, again if the first mail was let slide

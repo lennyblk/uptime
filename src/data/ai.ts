@@ -18,13 +18,13 @@ export interface AiMarket {
 
 export const AI_MARKETS: Record<AiKind, AiMarket> = {
   // a chat assistant: a big market, GPUs do the work
-  llm: { launchPrice: 15000, capacity: { web: 300, storage: 100, gpu: 3600 }, month: { low: 15, mid: 30, high: 60 }, baseDemand: 4000 },
+  llm: { launchPrice: 15000, capacity: { web: 480, storage: 160, gpu: 5760 }, month: { low: 15, mid: 30, high: 60 }, baseDemand: 4000 },
   // pictures on demand: fewer people, they pay more, storage keeps the images
-  image: { launchPrice: 20000, capacity: { web: 100, storage: 300, gpu: 2400 }, month: { low: 20, mid: 40, high: 80 }, baseDemand: 2200 },
+  image: { launchPrice: 20000, capacity: { web: 160, storage: 480, gpu: 3840 }, month: { low: 20, mid: 40, high: 80 }, baseDemand: 2200 },
   // raw compute for companies: few, demanding, well paying customers
-  compute: { launchPrice: 25000, capacity: { web: 40, storage: 60, gpu: 400 }, month: { low: 120, mid: 250, high: 500 }, baseDemand: 700 },
+  compute: { launchPrice: 25000, capacity: { web: 64, storage: 96, gpu: 640 }, month: { low: 120, mid: 250, high: 500 }, baseDemand: 700 },
   // speech to text and back: light work, plain web servers do it well
-  voice: { launchPrice: 10000, capacity: { web: 900, storage: 300, gpu: 2400 }, month: { low: 8, mid: 15, high: 30 }, baseDemand: 5000 },
+  voice: { launchPrice: 10000, capacity: { web: 1440, storage: 480, gpu: 3840 }, month: { low: 8, mid: 15, high: 30 }, baseDemand: 5000 },
 };
 
 export const AI = {

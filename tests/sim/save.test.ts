@@ -94,6 +94,6 @@ test("an old save's technicians become named people on the team, average at ever
   expect(back.staff).toHaveLength(2);
   for (const e of back.staff) expect([e.role, e.speed, e.reliability, e.stamina, e.wage]).toEqual(["tech", 3, 3, 3, 60]);
   expect(new Set(back.staff.map((e) => e.id)).size).toBe(2);
-  expect(back.recruits.list).toHaveLength(3);
+  expect(back.recruits.list).toHaveLength(4);
   expect("techs" in back).toBe(false);
 });

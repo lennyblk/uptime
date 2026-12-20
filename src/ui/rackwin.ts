@@ -20,7 +20,7 @@ import { linkActions } from "./actions";
 import { el } from "./dom";
 
 // a pause the player chose: moving, or parts going in
-const planned = (s: Server) => s.fault?.kind === "move" || s.fault?.kind === "swap";
+const planned = (s: Server) => s.fault?.kind === "move" || s.fault?.kind === "swap" || s.fault?.kind === "install";
 const KINDS: ServerKind[] = ["web", "storage", "gpu"];
 const U_PX = 40; // height of one U in the drawing
 

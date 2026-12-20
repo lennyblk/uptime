@@ -1,6 +1,6 @@
 import { STAFF, type Role } from "../data/staff";
 import { fmtEur, fmtEurRate, t } from "../i18n";
-import { delayOf, levelOf } from "../sim/staff";
+import { delayOf, levelOf, siteLevel } from "../sim/staff";
 import type { Employee, GameState, Person } from "../sim/state";
 import { soldServers } from "../sim/upgrades";
 import { el } from "./dom";
@@ -51,6 +51,11 @@ function status(state: GameState, e: Employee): { text: string; cls: string } {
   if (e.job?.kind === "rack") return { text: t("team.onRack", { n: e.job.no }), cls: "cold" };
   if (e.job?.kind === "clim") return { text: t("team.onClim"), cls: "cold" };
   if (e.job?.kind === "mail") return { text: t("team.onMail"), cls: "cold" };
+  if (e.job?.kind === "order") return { text: t("team.onOrder", { n: e.job.no }), cls: "cold" };
+  if (e.job?.kind === "install") return { text: t("team.onInstall", { n: e.job.no }), cls: "cold" };
+  if (e.role === "assembler" && state.minute >= e.busyUntil && state.stock.some((d) => d.readyAt <= state.minute)) return { text: t("team.noRoom"), cls: "heat" };
+  if (e.role === "marketing") return { text: t("team.campaign"), cls: "cold" };
+  if (e.role === "dev") return { text: t("team.coding"), cls: "cold" };
   return { text: state.minute < e.busyUntil ? t("team.busy") : t("team.idle"), cls: "dim" };
 }
 
@@ -120,7 +125,7 @@ export function openTeam(getState: () => GameState, actions: TeamActions, onClos
       bar.append(fill);
       tired.append(el("span", "dim", t("team.fatigue")), bar);
       tired.title = t("team.fatigueWhy");
-      const react = el("div", "dim", t("team.reacts", { n: Math.round(delayOf(e)) }));
+      const react = el("div", "dim", e.role === "marketing" || e.role === "dev" ? "" : t("team.reacts", { n: Math.round(delayOf(e)) }));
       const pay = el("div", "staff-pay");
       pay.append(el("span", "hi", fmtEur(perMonth(e.wage))), el("span", "dim", ` ${t("team.perMonth")} · ${fmtEurRate(e.wage)}`));
       const fire = button(t("team.fire"), "minor", () => actions.fire(e.id));
@@ -133,6 +138,11 @@ export function openTeam(getState: () => GameState, actions: TeamActions, onClos
     body.append(list);
     const note = el("p", "dim team-note", state.monitoring ? t("team.noteMonitoring") : t("team.noteNoMonitoring"));
     body.append(note);
+    if (state.siteDev > 0 || state.staff.some((e) => e.role === "dev")) {
+      const site = el("p", "team-note cold", t("team.site", { n: siteLevel(state) }));
+      site.title = t("team.siteWhy");
+      body.append(site);
+    }
   }
 
   function hireTab(state: GameState): void {
@@ -177,7 +187,7 @@ export function openTeam(getState: () => GameState, actions: TeamActions, onClos
     const key = JSON.stringify([
       tab, state.cash >= STAFF.hireFee, state.cash >= STAFF.refreshPrice, soldServers(state) >= STAFF.unlock, state.monitoring,
       state.recruits.list.map((p) => p.name),
-      state.staff.map((e) => [e.id, e.resting, e.job, Math.round(e.fatigue), levelOf(e), state.minute < e.busyUntil, Math.round(delayOf(e))]),
+      siteLevel(state), state.staff.map((e) => [e.id, e.resting, e.job, Math.round(e.fatigue), levelOf(e), state.minute < e.busyUntil, Math.round(delayOf(e))]),
     ]);
     if (key === lastKey) return;
     lastKey = key;

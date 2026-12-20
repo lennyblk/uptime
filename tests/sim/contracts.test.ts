@@ -1,12 +1,14 @@
 import { NET } from "../../src/data/network";
 import { expect, test } from "vitest";
 import { CONFIG } from "../../src/data/config";
-import { CONTRACTS } from "../../src/data/contracts";
+import { CLIENT_TIERS, CONTRACTS } from "../../src/data/contracts";
 import { UPGRADES } from "../../src/data/upgrades";
 import { SATISFACTION } from "../../src/data/faults";
 import { addServer, placeRack } from "../../src/sim/actions";
 import {
   ensureOffer,
+  graceOf,
+  nextTier,
   contractStatus,
   makeOffer,
   netPerHour,
@@ -28,11 +30,12 @@ test("offers are drawn from the data, sized by reputation, and paid per server",
   const s = createGameState(7);
   for (let i = 0; i < 50; i++) {
     const o = makeOffer(s);
-    const [lo, hi] = CONTRACTS.count[o.kind];
+    expect(o.tier).toBe("small"); // nothing bigger is open yet
+    const [lo, hi] = CLIENT_TIERS.small.count[o.kind];
     expect(o.count).toBeGreaterThanOrEqual(lo);
     expect(o.count).toBeLessThanOrEqual(hi);
     expect(o.perHour).toBe(Math.round(o.count * CONTRACTS.perServerHour[o.kind] * (o.sla ? UPGRADES.sla.pay : 1) * (o.maxMs ? NET.demand.pay : 1)));
-    expect(o.days).toBeGreaterThanOrEqual(CONTRACTS.days[0]);
+    expect(o.days).toBeGreaterThanOrEqual(CLIENT_TIERS.small.days[0]);
     expect(o.expiresAt).toBe(s.minute + CONTRACTS.replyMinutes);
   }
 });
@@ -106,7 +109,7 @@ test("servers bought after signing are picked up; missing ones cost penalties af
   const room = s.site.rooms[0]!;
   signOffer(s, offer(s, { count: 1, perHour: 15 }).id);
   const cash = s.cash, rep = s.reputation;
-  run(s, CONTRACTS.graceMinutes);
+  run(s, graceOf(s.contracts[0]!));
   expect(s.cash).toBe(cash); // grace: nothing earned, nothing lost
   expect(s.reputation).toBe(rep);
   run(s, 60);
@@ -178,4 +181,34 @@ test("an offer can be called in at once, small and cheap, only when none is wait
   expect(s.offers).toHaveLength(1);
   expect(s.offers[0]).toMatchObject({ kind: "web", count: 2, perHour: 2 * CONTRACTS.perServerHour.web, expiresAt: s.minute + CONTRACTS.replyMinutes });
   expect(s.log.at(-1)).toMatchObject({ code: "offer-new", name: s.offers[0]!.client });
+});
+
+test("bigger clients open with the company's best count of servers, ask for more and pay more each", () => {
+  const s = createGameState(11);
+  s.reputation = 100;
+  s.stats.peakSold = CLIENT_TIERS.global.unlock;
+  const seen = new Map<string, number>();
+  for (let i = 0; i < 400; i++) {
+    const o = makeOffer(s);
+    seen.set(o.tier!, (seen.get(o.tier!) ?? 0) + 1);
+    const spec = CLIENT_TIERS[o.tier!];
+    expect(o.count).toBeGreaterThanOrEqual(spec.count[o.kind][0]);
+    expect(o.count).toBeLessThanOrEqual(spec.count[o.kind][1]);
+    expect(spec.clients).toContain(o.client);
+  }
+  // the newest size comes most, small ones fade but remain
+  expect(seen.get("global")!).toBeGreaterThan(seen.get("big")!);
+  expect(seen.get("big")!).toBeGreaterThan(seen.get("small")!);
+  expect(seen.get("small")!).toBeGreaterThan(0);
+  expect(CLIENT_TIERS.global.pay).toBeGreaterThan(CLIENT_TIERS.big.pay);
+  // a big contract gets more time to come online
+  expect(graceOf({ count: 40 })).toBeGreaterThan(graceOf({ count: 2 }) + 3 * 60);
+});
+
+test("the best count of servers under contract is kept, and never goes down", () => {
+  const s = createGameState(2);
+  s.stats.peakSold = 20;
+  stepContracts(s);
+  expect(s.stats.peakSold).toBe(20);
+  expect(nextTier(s)).toEqual({ tier: "big", need: CLIENT_TIERS.big.unlock, have: 20 });
 });

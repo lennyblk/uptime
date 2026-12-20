@@ -126,13 +126,19 @@ export function mountToolbar(
       for (const f of serverFacts) {
         const parts = state.shop[f.kind];
         const custom = Object.values(parts).some((x) => x > 1);
-        const text = `${custom ? "★ " : ""}${fmtEur(priceOf(f.kind, parts))} · ${fmtKw(kwOf(f.kind, parts))} · ${SERVERS[f.kind].u}U`;
+        const ready = state.stock.filter((d) => d.kind === f.kind && d.readyAt <= state.minute).length;
+        const coming = state.stock.filter((d) => d.kind === f.kind && d.readyAt > state.minute).length;
+        const text = ready || coming
+          ? [ready ? t("stock.ready", { n: ready }) : "", coming ? t("stock.coming", { n: coming }) : ""].filter(Boolean).join(" · ")
+          : `${custom ? "★ " : ""}${fmtEur(priceOf(f.kind, parts))} · ${fmtKw(kwOf(f.kind, parts))} · ${SERVERS[f.kind].u}U`;
+        f.el.classList.toggle("stocked", ready > 0);
         if (f.el.textContent !== text) f.el.textContent = text;
       }
       for (const { tool: v, b } of toolButtons) b.classList.toggle("on", sameTool(v, tool));
       for (const { item, b } of itemButtons) {
         b.classList.toggle("on", tool.kind === "build" && tool.item === item.id);
-        b.classList.toggle("poor", cash < (item.category === "servers" ? priceOf(item.id as ServerKind, state.shop[item.id as ServerKind]) : item.price));
+        const stocked = item.category === "servers" && state.stock.some((d) => d.kind === item.id && d.readyAt <= state.minute);
+        b.classList.toggle("poor", !stocked && cash < (item.category === "servers" ? priceOf(item.id as ServerKind, state.shop[item.id as ServerKind]) : item.price));
       }
     },
   };

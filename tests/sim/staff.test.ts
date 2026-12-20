@@ -1,3 +1,4 @@
+import { graceOf } from "../../src/sim/contracts";
 import { expect, test } from "vitest";
 import { CONTRACTS } from "../../src/data/contracts";
 import { STAFF } from "../../src/data/staff";
@@ -14,7 +15,7 @@ function game(sold = 12): GameState {
   addServer(s, room, 21, 21, "web");
   s.offers.push({ id: 500, client: "veloce", kind: "web", count: 1, perHour: 30, days: 30, expiresAt: s.minute + 60, sla: false });
   signOffer(s, 500);
-  s.minute += CONTRACTS.graceMinutes + 1;
+  s.minute += Math.max(...s.contracts.map(graceOf)) + 1;
   if (sold > 1) rack(s).servers.push(...Array.from({ length: sold - 1 }, (_, i) => ({ id: 700 + i, kind: "web" as const, contractId: 999 })));
   return s;
 }
@@ -26,10 +27,12 @@ function staffer(s: GameState, role: "tech" | "support", speed = 3, reliability 
   return s.staff[s.staff.length - 1]!;
 }
 
-test("three profiles a day, at least one of each job, with stars and a wage that follows them", () => {
+test("four profiles a day: a tech, a support, one of the other jobs, with stars and a wage that follows them", () => {
   const r = createRecruits(7);
   expect(r.list).toHaveLength(STAFF.candidates);
-  expect(new Set(r.list.map((p) => p.role))).toEqual(new Set(["tech", "support"]));
+  expect(r.list[0]!.role).toBe("tech");
+  expect(r.list[1]!.role).toBe("support");
+  expect(["buyer", "assembler", "marketing", "dev"]).toContain(r.list[2]!.role);
   for (const p of r.list) {
     for (const n of [p.speed, p.reliability, p.stamina]) expect(n >= 1 && n <= 5).toBe(true);
     expect(p.wage).toBeGreaterThanOrEqual(Math.round(wageOf(p) * 0.9) - 1);

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CONFIG } from "../../src/data/config";
-import { CONTRACTS } from "../../src/data/contracts";
+import { CLIENT_TIERS, CONTRACTS } from "../../src/data/contracts";
 import { SERVERS } from "../../src/data/equipment";
 import { addServer, placeClim, placeRack } from "../../src/sim/actions";
 import { signOffer } from "../../src/sim/contracts";
@@ -55,7 +55,7 @@ test("a neglected business goes under, a tended one does not", () => {
 test("every contract pays back the servers bought for it, with a margin", () => {
   for (const kind of ["web", "storage", "gpu"] as const) {
     const spec = SERVERS[kind];
-    const hours = CONTRACTS.days[0] * 24;
+    const hours = CLIENT_TIERS.small.days[0] * 24;
     const earned = (CONTRACTS.perServerHour[kind] - spec.kw * CONFIG.kwhPrice) * hours;
     expect(earned, kind).toBeGreaterThan(spec.price * 1.3);
   }

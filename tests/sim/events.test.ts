@@ -1,3 +1,4 @@
+import { graceOf } from "../../src/sim/contracts";
 import { expect, test } from "vitest";
 import { CONFIG } from "../../src/data/config";
 import { CONTRACTS } from "../../src/data/contracts";
@@ -15,7 +16,7 @@ function game(): GameState {
   addServer(s, room, 21, 21, "web");
   s.offers.push({ id: 500, client: "veloce", kind: "web", count: 1, perHour: 30, days: 30, expiresAt: s.minute + 60 });
   signOffer(s, 500);
-  s.minute += CONTRACTS.graceMinutes + 1;
+  s.minute += Math.max(...s.contracts.map(graceOf)) + 1;
   return s;
 }
 const start = (s: GameState, kind: EventKind) => (s.event = { kind, startsAt: s.minute, endsAt: s.minute + 120, contractId: 500 });

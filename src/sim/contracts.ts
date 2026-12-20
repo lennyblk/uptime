@@ -1,8 +1,10 @@
-import { staffPerHour } from "./staff";
-import { serverPerf } from "./parts";
+import { marketingPay, offerBoost, siteLevel, staffPerHour } from "./staff";
+import { STAFF } from "../data/staff";
+import { soldServers } from "./upgrades";
+import { kwOf, priceOf, serverPerf } from "./parts";
 import { aiPerHour } from "./ai";
 import { CONFIG } from "../data/config";
-import { CONTRACTS } from "../data/contracts";
+import { CLIENT_TIERS, CONTRACTS, TIERS, type Tier } from "../data/contracts";
 import { FAULTS, SATISFACTION } from "../data/faults";
 import { RACK, SERVERS, type ServerKind } from "../data/equipment";
 import { UPGRADES } from "../data/upgrades";
@@ -25,21 +27,46 @@ export { random };
 
 const pick = <T>(state: GameState, list: readonly T[]): T => list[Math.floor(random(state) * list.length)]!;
 
-// A new offer; better reputation brings bigger clients.
+// The client sizes open to the company: those its best count of servers
+// under contract has reached.
+export const openTiers = (state: GameState): Tier[] => TIERS.filter((t) => state.stats.peakSold >= CLIENT_TIERS[t].unlock);
+
+// The next size to reach, if any, and how far the company is from it.
+export function nextTier(state: GameState): { tier: Tier; need: number; have: number } | null {
+  const t = TIERS.find((x) => state.stats.peakSold < CLIENT_TIERS[x].unlock);
+  return t ? { tier: t, need: CLIENT_TIERS[t].unlock, have: state.stats.peakSold } : null;
+}
+
+// Mostly the biggest clients open: the newest size weighs most, small ones fade.
+function drawTier(state: GameState): Tier {
+  const open = openTiers(state);
+  const weights = open.map((_, i) => (i + 1) ** 2);
+  let r = random(state) * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < open.length; i++) if ((r -= weights[i]!) < 0) return open[i]!;
+  return open[open.length - 1]!;
+}
+
+// After signing, time to bring the servers online: more for big contracts.
+export const graceOf = (c: { count: number }): number => CONTRACTS.graceMinutes + c.count * CONTRACTS.gracePerServer;
+export const inGraceOf = (state: GameState, c: { signedAt: number; count: number }): boolean => state.minute <= c.signedAt + graceOf(c);
+
+// A new offer; better reputation brings bigger contracts within a client size.
 export function makeOffer(state: GameState): Offer {
+  const tier = drawTier(state);
+  const spec = CLIENT_TIERS[tier];
   const kind = pick(state, KINDS);
-  const [lo, hi] = CONTRACTS.count[kind];
+  const [lo, hi] = spec.count[kind];
   const top = lo + Math.round(((hi - lo) * state.reputation) / 100);
   const count = lo + Math.floor(random(state) * (top - lo + 1));
-  const [d0, d1] = CONTRACTS.days;
+  const [d0, d1] = spec.days;
   const id = state.nextId++;
-  const client = pick(state, CONTRACTS.clients);
+  const client = pick(state, spec.clients);
   const days = d0 + Math.floor(random(state) * (d1 - d0 + 1));
-  const sla = random(state) < UPGRADES.sla.chance;
+  const sla = random(state) < spec.sla;
   const { chance, maxMs: [m0, m1], pay } = NET.demand;
   const fast = kind === "web" && random(state) < chance;
-  const perHour = Math.round(count * CONTRACTS.perServerHour[kind] * (sla ? UPGRADES.sla.pay : 1) * (fast ? pay : 1));
-  const offer: Offer = { id, client, kind, count, perHour, days, expiresAt: state.minute + CONTRACTS.replyMinutes, sla };
+  const perHour = Math.round(count * CONTRACTS.perServerHour[kind] * spec.pay * (1 + marketingPay(state)) * (sla ? UPGRADES.sla.pay : 1) * (fast ? pay : 1));
+  const offer: Offer = { id, client, kind, count, perHour, days, expiresAt: state.minute + CONTRACTS.replyMinutes, sla, tier };
   if (fast) offer.maxMs = m0 + Math.floor(random(state) * (m1 - m0 + 1));
   return offer;
 }
@@ -94,12 +121,13 @@ export interface Estimate {
 }
 
 export function offerEstimate(state: GameState, o: Offer): Estimate {
-  const spec = SERVERS[o.kind];
+  const parts = state.shop[o.kind];
   const free = allServers(state).filter((x) => x.server.kind === o.kind && x.server.contractId === null && !x.rack.compute && !x.rack.ai).length;
-  const missing = Math.max(0, o.count - free);
-  const kw = o.count * spec.kw;
+  const stocked = state.stock.filter((d) => d.kind === o.kind && d.contractId === null).length;
+  const missing = Math.max(0, o.count - free - stocked);
+  const kw = o.count * kwOf(o.kind, parts);
   const marginPerHour = o.perHour - kw * CONFIG.kwhPrice;
-  const buyCost = missing * spec.price;
+  const buyCost = missing * priceOf(o.kind, parts);
   return { kw, missing, buyCost, marginPerHour, paybackHours: buyCost > 0 && marginPerHour > 0 ? buyCost / marginPerHour : null };
 }
 
@@ -164,7 +192,7 @@ export function contractStatus(state: GameState, c: Contract, mine = serversOf(s
   const plugged = (x: { rack: Rack }) => linkOf(x.rack) !== null;
   const working = silenced === null ? mine.filter((x) => !x.server.fault && plugged(x)) : [];
   // a move is a planned pause: it earns nothing but upsets nobody
-  const broken = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move" && x.server.fault.kind !== "swap") : mine;
+  const broken = silenced === null ? mine.filter((x) => x.server.fault && x.server.fault.kind !== "move" && x.server.fault.kind !== "swap" && x.server.fault.kind !== "install") : mine;
   const unplugged = silenced === null ? mine.filter((x) => !x.server.fault && !plugged(x)) : [];
   const tolerance = c.sla ? UPGRADES.sla.toleranceMinutes : FAULTS.toleranceMinutes;
   const overdue = broken.filter((x) => state.minute - (silenced ?? x.server.fault!.since) > tolerance).length;
@@ -175,7 +203,7 @@ export function contractStatus(state: GameState, c: Contract, mine = serversOf(s
     x.rack.slow || (c.maxMs !== undefined && latencyMs(roomOf(state, x.rack), x.rack, x.server.id) > c.maxMs);
   const slow = working.filter((x) => !x.rack.hot && late(x)).length;
   const per = c.perHour / c.count;
-  const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
+  const inGrace = inGraceOf(state, c);
   const missing = inGrace ? 0 : c.count - mine.length;
   const tidy = isTidy(state, c, mine);
   const bonus = tidy && c.count > 1 ? 1 + CONTRACTS.tidyBonus : 1;
@@ -215,7 +243,7 @@ export function haggle(state: GameState, id: number): void {
   const o = state.offers.find((x) => x.id === id);
   if (!o || o.negotiated) return;
   const { base, perReputation, raise } = CONTRACTS.haggle;
-  if (random(state) < base + (perReputation * state.reputation) / 100) {
+  if (random(state) < base + (perReputation * state.reputation) / 100 + siteLevel(state) * STAFF.site.haggle) {
     o.perHour = Math.round(o.perHour * raise);
     o.negotiated = true;
   } else {
@@ -266,12 +294,14 @@ export function netPerHour(state: GameState): number {
 // penalties and move reputation, and ended ones free their servers.
 export function stepContracts(state: GameState): void {
   state.offers = state.offers.filter((o) => o.expiresAt > state.minute);
-  const chance = (0.5 + state.reputation / 100) / CONTRACTS.offerEveryMinutes;
+  const chance = ((0.5 + state.reputation / 100) * (1 + offerBoost(state))) / CONTRACTS.offerEveryMinutes;
   if (state.offers.length < CONTRACTS.maxOffers && random(state) < chance) {
     addOffer(state, makeOffer(state));
   }
 
   assign(state);
+  const sold = soldServers(state);
+  if (sold > state.stats.peakSold) state.stats.peakSold = sold;
   state.cash -= rentPerHour(state) / 60;
   const R = CONTRACTS.rep;
   const S = SATISFACTION;
@@ -280,7 +310,7 @@ export function stepContracts(state: GameState): void {
   for (const c of [...state.contracts]) {
     const mine = owned.get(c.id) ?? [];
     const st = contractStatus(state, c, mine);
-    const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
+    const inGrace = inGraceOf(state, c);
     const missing = inGrace ? 0 : c.count - st.assigned;
     state.cash += (st.perHourNow - st.penaltyPerHour) / 60;
     const late = st.penaltyPerHour > 0;

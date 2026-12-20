@@ -1,3 +1,4 @@
+import { inGraceOf } from "./contracts";
 import { CONTRACTS } from "../data/contracts";
 import { EVENTS } from "../data/events";
 import { NET } from "../data/network";
@@ -102,7 +103,7 @@ export function stepEvents(state: GameState): void {
     return;
   }
   // like breakdowns, events only trouble a business that is running
-  const targets = state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => c.id);
+  const targets = state.contracts.filter((c) => !inGraceOf(state, c)).map((c) => c.id);
   if (targets.length === 0) return;
   if (!state.nextEventAt) state.nextEventAt = state.minute + between(state, EVENTS.everyMinutes);
   else if (state.minute >= state.nextEventAt) schedule(state, targets);

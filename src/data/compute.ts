@@ -20,11 +20,11 @@ export interface Coin {
 
 export const COINS: Record<CoinId, Coin> = {
   // steady, made for plain web servers
-  vlt: { name: "Voltcoin", ticker: "VLT", base: 12.4, yieldPerHour: { web: 12, storage: 9, gpu: 40 }, min: 0.6, max: 1.4, pull: 0.004, step: 0.012 },
+  vlt: { name: "Voltcoin", ticker: "VLT", base: 12.4, yieldPerHour: { web: 19, storage: 14, gpu: 64 }, min: 0.6, max: 1.4, pull: 0.004, step: 0.012 },
   // wild, made for GPUs
-  nbx: { name: "Nebula", ticker: "NBX", base: 318, yieldPerHour: { web: 4, storage: 2, gpu: 53 }, min: 0.3, max: 1.8, pull: 0.005, step: 0.035 },
+  nbx: { name: "Nebula", ticker: "NBX", base: 318, yieldPerHour: { web: 6, storage: 3, gpu: 84 }, min: 0.3, max: 1.8, pull: 0.005, step: 0.035 },
   // proof of space: storage servers shine
-  frt: { name: "Ferrite", ticker: "FRT", base: 2.15, yieldPerHour: { web: 6, storage: 16, gpu: 20 }, min: 0.5, max: 1.5, pull: 0.003, step: 0.02 },
+  frt: { name: "Ferrite", ticker: "FRT", base: 2.15, yieldPerHour: { web: 10, storage: 26, gpu: 32 }, min: 0.5, max: 1.5, pull: 0.003, step: 0.02 },
 };
 
 export const COMPUTE = {

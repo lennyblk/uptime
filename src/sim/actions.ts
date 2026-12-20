@@ -191,22 +191,29 @@ export function checkAddServer(state: GameState, room: Room, px: number, py: num
   if (px < 0 || py < 0 || px >= room.w || py >= room.h) return "outside";
   const at = objectAt(room, px, py);
   if (!at || at.kind !== "rack") return "no-rack";
-  const parts = state.shop[kind];
+  const stocked = readyStock(state, kind);
+  const parts = stocked?.parts ?? state.shop[kind];
   if (rackU(at.rack) + SERVERS[kind].u > RACK.u) return "rack-full";
   if (!canDraw(state.site, kwOf(kind, parts))) return "power";
-  if (state.cash < priceOf(kind, parts)) return "cash";
+  if (!stocked && state.cash < priceOf(kind, parts)) return "cash";
   return null;
 }
+
+// A server of this kind delivered and waiting to be installed, if any.
+export const readyStock = (state: GameState, kind: ServerKind) => state.stock.find((d) => d.kind === kind && d.readyAt <= state.minute);
 
 export function addServer(state: GameState, room: Room, x: number, y: number, kind: ServerKind): ActionResult {
   const no = checkAddServer(state, room, x, y, kind);
   if (no) return refused(no);
   const rack = (objectAt(room, x, y) as { kind: "rack"; rack: Rack }).rack;
   const id = state.nextId++;
+  const stocked = readyStock(state, kind);
   const server: Server = { id, kind, contractId: null };
-  setParts(server, state.shop[kind]);
+  setParts(server, stocked?.parts ?? state.shop[kind]);
   rack.servers.push(server);
-  state.cash -= priceOf(kind, state.shop[kind]);
+  // a delivered server is already paid for
+  if (stocked) state.stock = state.stock.filter((d) => d.id !== stocked.id);
+  else state.cash -= priceOf(kind, state.shop[kind]);
   return { ok: true, id };
 }
 

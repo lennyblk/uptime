@@ -1,3 +1,4 @@
+import { graceOf } from "../../src/sim/contracts";
 import { NET } from "../../src/data/network";
 import { expect, test } from "vitest";
 import { CONTRACTS } from "../../src/data/contracts";
@@ -20,7 +21,7 @@ function game(sla = false, sold = 12): GameState {
   addServer(s, room, 21, 21, "web");
   s.offers.push({ id: 500, client: "veloce", kind: "web", count: 1, perHour: 30, days: 30, expiresAt: s.minute + 60, sla });
   signOffer(s, 500);
-  s.minute += CONTRACTS.graceMinutes + 1;
+  s.minute += Math.max(...s.contracts.map(graceOf)) + 1;
   // other contracted servers, so the investments are unlocked
   if (sold > 1) rack(s).servers.push(...Array.from({ length: sold - 1 }, (_, i) => ({ id: 700 + i, kind: "web" as const, contractId: 999 })));
   return s;

@@ -25,6 +25,7 @@ export function logLine(e: LogEntry): { text: string; cls: string } {
   if (e.code === "offer-gone") return { text: `${e.name ?? ""} · ${t("log.offer-gone")}`, cls: "heat" };
   if (e.code === "event-heatwave" || e.code === "event-powercut" || e.code === "event-ddos" || e.code === "event-spike" || e.code === "event-end")
     return { text: t(`log.${e.code}`), cls: e.code === "event-end" ? "cold" : "alert" };
+  if (e.code === "order") return { text: `${e.name ?? ""} · ${e.ref} ${t("log.order")}`, cls: "cold" };
   if (e.code === "goal-done") return { text: `${t("log.goal-done")} +${fmtEur(e.ref)}`, cls: "cold" };
   return { text: t(`refuse.${e.code}`), cls: "heat" };
 }

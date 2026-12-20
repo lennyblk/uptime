@@ -6,6 +6,7 @@ import { createMarket } from "./market";
 import { createRecruits } from "./staff";
 import type { AiKind, AiPrice } from "../data/ai";
 import type { Role } from "../data/staff";
+import type { Tier } from "../data/contracts";
 import { BASE_PARTS, type PartKind, type Parts } from "../data/parts";
 
 // Why an action was refused, in the order the checks run.
@@ -14,7 +15,7 @@ export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "r
 // Why a server is off. freeze and part are breakdowns; reboot and move are the
 // player's own doing. until: when it serves again, null while nobody has acted.
 export interface Fault {
-  kind: "freeze" | "part" | "reboot" | "move" | "swap"; // move, swap: planned pauses
+  kind: "freeze" | "part" | "reboot" | "move" | "swap" | "install"; // move, swap, install: planned pauses
   since: number;
   until: number | null;
   part?: PartKind; // for a dead part: which one
@@ -96,7 +97,7 @@ export interface Room {
 }
 
 export type LogCode = Refusal | "rack-slow" | "rack-warm" | "rack-hot" | "rack-ok" | "offer-new" | "contract-signed" | "contract-late" | "contract-done" | "save-failed"
-  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end" | "goal-done";
+  | "mail-good" | "mail-bad" | "server-freeze" | "server-part" | "server-fixed" | "clim-fault" | "clim-fixed" | "contract-down" | "contract-lost" | "offer-gone" | "event-heatwave" | "event-powercut" | "event-ddos" | "event-spike" | "event-end" | "goal-done" | "order";
 
 export type RepCause = "down" | "missing" | "hot" | "good" | "done" | "done-bad" | "lost" | "caught" | "firm" | "ignored" | "haggle" | "slow";
 
@@ -155,6 +156,7 @@ export interface Offer {
   negotiated?: boolean; // the price was already haggled
   maxMs?: number; // asks for servers answering within this
   sla?: boolean; // asks for 99.9 %: pays more, punishes outages much harder
+  tier?: Tier; // the client's size; absent: small
 }
 
 // A signed offer. Its servers are those whose contractId is its id.
@@ -188,7 +190,9 @@ export interface GameState {
   heatwaveOverAt?: number; // the last heat wave ended then
   nextEventAt: number; // 0: not drawn yet
   goalsDone: string[];
-  stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number; computeEarned: number }; // for the goals
+  stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number; computeEarned: number; peakSold: number }; // for the goals; peakSold opens client sizes
+  stock: Delivery[]; // servers ordered by the buyer: on their way, then waiting to be installed
+  siteDev: number; // progress points of the company's website
   market: Market;
   ai: AiPlatform;
   shop: Record<ServerKind, Parts>; // the parts new servers are bought with
@@ -198,6 +202,16 @@ export interface GameState {
 }
 
 // Someone who could be hired, or is.
+// A server bought by the buyer: on its way until readyAt, then in stock until
+// someone installs it. contractId: the contract it was bought for.
+export interface Delivery {
+  id: number;
+  kind: ServerKind;
+  parts: Parts;
+  contractId: number | null;
+  readyAt: number;
+}
+
 export interface Person {
   name: string;
   role: Role;
@@ -213,7 +227,7 @@ export interface Employee extends Person {
   fatigue: number; // 0..100
   busyUntil: number;
   resting: boolean;
-  job: { kind: "rack" | "clim" | "mail"; no: number } | null;
+  job: { kind: "rack" | "clim" | "mail" | "order" | "install"; no: number } | null; // no: rack, or servers ordered
 }
 export interface Recruits {
   rng: number;
@@ -286,7 +300,9 @@ export function createGameState(seed = 1): GameState {
     antiDdos: false,
     nextEventAt: 0,
     goalsDone: [],
-    stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, computeEarned: 0 },
+    stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, computeEarned: 0, peakSold: 0 },
+    stock: [],
+    siteDev: 0,
     market: createMarket(seed),
     ai: { products: [] },
     shop: { web: { ...BASE_PARTS }, storage: { ...BASE_PARTS }, gpu: { ...BASE_PARTS } },

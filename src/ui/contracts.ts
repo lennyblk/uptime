@@ -1,7 +1,7 @@
 import { fmtClock, fmtEur, fmtEurRate, fmtKw, t } from "../i18n";
 import { CONTRACTS } from "../data/contracts";
 import { SATISFACTION } from "../data/faults";
-import { contractStatus, offerEstimate, serversByContract } from "../sim/contracts";
+import { contractStatus, inGraceOf, nextTier, offerEstimate, openTiers, serversByContract } from "../sim/contracts";
 import type { Contract, GameState, Offer } from "../sim/state";
 import { el, row } from "./dom";
 
@@ -16,6 +16,7 @@ function offerCard(state: GameState, o: Offer): HTMLElement {
   const card = el("div", "ccard");
   card.append(
     head(o.client, o.kind, o.count),
+    el("span", `pill tier-${o.tier ?? "small"}`, t(`tier.${o.tier ?? "small"}`)),
     row(t("offer.pays"), fmtEurRate(o.perHour), "cold"),
     row(t("offer.days"), `${o.days} ${t("offer.dayUnit")}`),
     row(t("card.kw"), `+${fmtKw(e.kw)}`),
@@ -51,7 +52,7 @@ function contractCard(state: GameState, c: Contract, owned: ReturnType<typeof se
   const top = el("div", "chead");
   top.append(el("span", "hi", c.client), el("span", "cno", `#${c.no}`));
   const st = contractStatus(state, c, owned.get(c.id) ?? []);
-  const inGrace = state.minute <= c.signedAt + CONTRACTS.graceMinutes;
+  const inGrace = inGraceOf(state, c);
   const [label, cls] = c.late
     ? [t("contract.late"), "alert"]
     : st.assigned < c.count && inGrace
@@ -104,6 +105,20 @@ export function mountContracts(
       const next = el("div");
       const offers = el("section", "offers");
       offers.append(el("h2", "dim", `${t("panel.offers")} (${state.offers.length})`));
+      // the client sizes open, and the next one to reach
+      const open = openTiers(state);
+      const up = nextTier(state);
+      const sizes = el("div", "tier-line");
+      sizes.append(el("span", `pill tier-${open[open.length - 1]}`, t(`tier.${open[open.length - 1]!}`)),
+        el("span", "dim", up ? t("tier.next", { tier: t(`tier.${up.tier}`), need: up.need, have: up.have }) : t("tier.max")));
+      if (up) {
+        const bar = el("div", "meter-bar");
+        const fill = el("div", "tier-fill");
+        fill.style.width = `${Math.min(100, (up.have / up.need) * 100)}%`;
+        bar.append(fill);
+        sizes.append(bar);
+      }
+      offers.append(sizes);
       if (state.offers.length === 0) offers.append(el("p", "dim", t("offer.none")));
       for (const o of state.offers) offers.append(offerCard(state, o));
       const contracts = el("section");

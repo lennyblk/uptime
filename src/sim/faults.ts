@@ -5,7 +5,7 @@ import { UPGRADES } from "../data/upgrades";
 import { computing } from "./compute";
 import { serving } from "./ai";
 import { COMPUTE } from "../data/compute";
-import { isTidy, random } from "./contracts";
+import { inGraceOf, isTidy, random } from "./contracts";
 import { pushLog } from "./log";
 import { rackU } from "./power";
 import { partFaultFactor, replacePrice } from "./parts";
@@ -16,7 +16,7 @@ import type { Clim, GameState, Rack, Refusal } from "./state";
 // servers computing (less often), and clims once there is such a contract.
 // Free spares never do, and a new player is left alone while setting up.
 export function stepFaults(state: GameState): void {
-  const live = new Set(state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => c.id));
+  const live = new Set(state.contracts.filter((c) => !inGraceOf(state, c)).map((c) => c.id));
   // a big fleet breaks down more often, server for server
   const sold = state.site.rooms.reduce((n, room) => n + room.racks.reduce((m, r) => m + r.servers.filter((x) => x.contractId !== null || computing(r, x) || serving(r, x)).length, 0), 0);
   const fleet = 1 + sold / FAULTS.fleetPerFactor;

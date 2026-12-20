@@ -7,7 +7,7 @@ import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
 const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
-const VERSION = 7;
+const VERSION = 8;
 
 // MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
 // When the save format changes: bump VERSION and add the step from the
@@ -49,6 +49,12 @@ export const MIGRATIONS: Record<number, Migration> = {
     return { ...s, nextId: old.launched ? id + 1 : id, ai: { products }, site: { ...s.site, rooms } };
   },
   6: (s) => ({ ...s, shop: { web: { ...BASE_PARTS }, storage: { ...BASE_PARTS }, gpu: { ...BASE_PARTS } } }),
+  // client sizes open with the best count of servers under contract: today's counts
+  7: (s) => {
+    let sold = 0;
+    for (const room of s.site.rooms) for (const r of room.racks) for (const x of r.servers) if (x.contractId !== null) sold++;
+    return { ...s, stats: { ...s.stats, peakSold: sold }, stock: [], siteDev: 0 };
+  },
 };
 
 function grownBox(room: Room): Room["net"] {
