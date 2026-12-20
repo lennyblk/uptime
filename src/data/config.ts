@@ -6,8 +6,8 @@ export const CONFIG = {
   network: { w: 5, h: 10 },
   power: { w: 5, h: 8 },
   startCapKw: 48,
-  startCash: 30000,
-  startReputation: 50,
+  startCash: 100000,
+  startReputation: 60,
   lostReputation: 10, // at or below this nobody signs any more: the game is lost
   kwhPrice: 0.6,
   refundRatio: 0.5,
