@@ -14,8 +14,8 @@ test("a new game starts with one empty room and the design's values", () => {
   const room = s.site.rooms[0]!;
   expect([room.w, room.h]).toEqual([400, 225]);
   // both fixtures start near the middle of the floor, the cabinet left of the network box
-  expect(room.net).toEqual({ x: 198, y: 109, w: 4, h: 6 });
-  expect(room.power).toEqual({ x: 190, y: 108, w: 5, h: 8 });
+  expect(room.net).toEqual({ x: 197, y: 107, w: 5, h: 10 });
+  expect(room.power).toEqual({ x: 189, y: 108, w: 5, h: 8 });
   expect(room.temp).toHaveLength(200 * 113);
   expect([...room.temp].every((v) => v === 24)).toBe(true);
   expect(room.racks).toEqual([]);

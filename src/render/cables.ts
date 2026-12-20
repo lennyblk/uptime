@@ -100,13 +100,36 @@ export function railPath(from: Rect, to: Rect, source: number): Pt[] {
   return [[x0, fy], [trunk, fy], [trunk, rail], [tx, rail], [tx, to.y]];
 }
 
-// The thick cable from the box to a switch.
-export function uplinkPath(box: Rect, sw: Rect, index: number): Pt[] {
-  const [bx, by] = centre(box);
-  const [sx, sy] = centre(sw);
-  const side = sx >= bx ? 1 : -1;
-  const x0 = side > 0 ? box.x + box.w : box.x;
-  const y0 = by + 1 + index;
-  const trunk = x0 + side * (0.6 + index * 0.8);
-  return [[x0, y0], [trunk, y0], [trunk, sy], [side > 0 ? sw.x : sw.x + sw.w, sy]];
+// Every cable leaving the box, each on a port of its own: on the side facing
+// its end, ports spread down that side in the order of where the cables go, so
+// none crosses another. Each takes its own lane out: the cables going up turn
+// from the top port inward, those going down from the bottom one.
+export interface BoxEnd {
+  rect: Rect;
+  kind: "switch" | "rack";
 }
+export function boxPaths(box: Rect, ends: BoxEnd[]): Pt[][] {
+  const [bx] = centre(box);
+  const out: Pt[][] = [];
+  const target = (e: BoxEnd) => (e.kind === "switch" ? centre(e.rect)[1] : e.rect.y - 1.2);
+  for (const side of [1, -1]) {
+    const mine = ends.map((_, i) => i).filter((i) => (centre(ends[i]!.rect)[0] >= bx ? 1 : -1) === side);
+    mine.sort((a, b) => target(ends[a]!) - target(ends[b]!));
+    const x0 = side > 0 ? box.x + box.w : box.x;
+    const ports = mine.map((_, k) => box.y + (box.h * (k + 1)) / (mine.length + 1));
+    const up = mine.filter((i, k) => target(ends[i]!) <= ports[k]!);
+    const down = mine.filter((i, k) => target(ends[i]!) > ports[k]!).reverse();
+    mine.forEach((i, k) => {
+      const e = ends[i]!;
+      const y0 = ports[k]!;
+      const lane = up.includes(i) ? up.indexOf(i) : down.indexOf(i);
+      const trunk = x0 + side * (1 + lane * 0.8);
+      const ty = target(e);
+      out[i] = e.kind === "switch"
+        ? [[x0, y0], [trunk, y0], [trunk, ty], [side > 0 ? e.rect.x : e.rect.x + e.rect.w, ty]]
+        : [[x0, y0], [trunk, y0], [trunk, ty], [centre(e.rect)[0], ty], [centre(e.rect)[0], e.rect.y]];
+    });
+  }
+  return out;
+}
+

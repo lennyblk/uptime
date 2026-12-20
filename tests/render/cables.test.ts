@@ -52,3 +52,27 @@ test("racks in a row share their source's rail, two sources never do", async () 
   expect(rb.at(-1)).toEqual([b.x + 4, b.y]); // plugs into the top of the rack
   for (let i = 1; i < rb.length; i++) expect(rb[i]![0] === rb[i - 1]![0] || rb[i]![1] === rb[i - 1]![1]).toBe(true);
 });
+
+test("every cable leaves the box on a port of its own, on the side facing its end, without crossing", async () => {
+  const { boxPaths } = await import("../../src/render/cables");
+  const box = { x: 100, y: 100, w: 5, h: 10 };
+  const sw = (x: number, y: number) => ({ rect: { x, y, w: 4, h: 2 }, kind: "switch" as const });
+  const ends = [sw(120, 80), sw(120, 104), sw(120, 130), sw(60, 90), { rect: { x: 130, y: 60, w: 6, h: 11 }, kind: "rack" as const }, sw(120, 95), sw(120, 140)];
+  const paths = boxPaths(box, ends);
+  expect(paths).toHaveLength(ends.length);
+  const right = paths.filter((p) => p[0]![0] === box.x + box.w);
+  const left = paths.filter((p) => p[0]![0] === box.x);
+  expect(right).toHaveLength(6);
+  expect(left).toHaveLength(1);
+  // ports inside the side, all different
+  const ys = right.map((p) => p[0]![1]);
+  expect(new Set(ys).size).toBe(ys.length);
+  for (const y of ys) expect(y > box.y && y < box.y + box.h).toBe(true);
+  // ports ordered as their ends: higher port, higher end
+  const byPort = [...right].sort((a, b) => a[0]![1] - b[0]![1]);
+  const endY = (p: number[][]) => p[2]![1]!;
+  for (let k = 1; k < byPort.length; k++) expect(endY(byPort[k]!)).toBeGreaterThanOrEqual(endY(byPort[k - 1]!));
+  // and every one ends where it should
+  expect(paths[0]![paths[0]!.length - 1]).toEqual([120, 81]);
+  expect(paths[4]![paths[4]!.length - 1]).toEqual([133, 60]);
+});

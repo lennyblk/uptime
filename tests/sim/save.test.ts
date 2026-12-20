@@ -72,3 +72,12 @@ test("a save from before mining gets a market and loses the old help flags", () 
   expect("rackSeen" in back).toBe(false);
   expect(JSON.parse(serialize(back))).toEqual(JSON.parse(serialize(s)));
 });
+
+test("an old save's network box grows around its centre where the floor is free, and stays as it was otherwise", async () => {
+  const { MIGRATIONS } = await import("../../src/sim/save");
+  const room = (racks: unknown[]) => ({ w: 400, h: 225, net: { x: 198, y: 109, w: 4, h: 6 }, power: { x: 190, y: 108, w: 5, h: 8 }, racks, clims: [], switches: [] });
+  const grown = MIGRATIONS[2]!({ site: { rooms: [room([])] } }).site.rooms[0].net;
+  expect(grown).toEqual({ x: 198, y: 107, w: 5, h: 10 });
+  const blocked = MIGRATIONS[2]!({ site: { rooms: [room([{ id: 1, x: 198, y: 116, servers: [] }])] } }).site.rooms[0].net;
+  expect(blocked).toEqual({ x: 198, y: 109, w: 4, h: 6 });
+});

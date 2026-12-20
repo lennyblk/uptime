@@ -13,12 +13,12 @@ export type Placed = { kind: "rack"; rack: Rack } | { kind: "clim"; clim: Clim }
 
 const refused = (reason: Refusal): ActionResult => ({ ok: false, reason });
 
-function inside(room: Room, a: Rect): boolean {
+export function inside(room: Room, a: Rect): boolean {
   return Number.isInteger(a.x) && Number.isInteger(a.y) && a.x >= 0 && a.y >= 0 && a.x + a.w <= room.w && a.y + a.h <= room.h;
 }
 
 // Is an area taken? `ignore` lists the items being moved, which may overlap where they stood.
-function taken(room: Room, a: Rect, ignore: Movable[] = []): boolean {
+export function taken(room: Room, a: Rect, ignore: Movable[] = []): boolean {
   const skip = (kind: Movable["kind"], key: number | Fixture) =>
     ignore.some((m) => m.kind === kind && (m.kind === "fixture" ? m.which : m.id) === key);
   return (

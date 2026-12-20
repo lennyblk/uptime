@@ -1,9 +1,11 @@
+import { CONFIG } from "../data/config";
+import { inside, taken } from "./actions";
 import { createMarket } from "./market";
 import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
 const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
-const VERSION = 2;
+const VERSION = 3;
 
 // MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
 // When the save format changes: bump VERSION and add the step from the
@@ -18,7 +20,22 @@ export const MIGRATIONS: Record<number, Migration> = {
     stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, ...s.stats, computeEarned: 0 },
     market: createMarket(Number.isFinite(s.rng) ? s.rng : 1),
   }),
+  // 2 → 3: a bigger network box, with a port for each cable. It grows around
+  // its centre where the floor is free, and keeps its old size otherwise.
+  2: (s) => ({ ...s, site: { ...s.site, rooms: s.site.rooms.map((room: Room) => ({ ...room, net: grownBox(room) })) } }),
 };
+
+function grownBox(room: Room): Room["net"] {
+  const { w, h } = CONFIG.network;
+  const old = room.net;
+  if (old.w >= w && old.h >= h) return old;
+  const box = { x: Math.round(old.x + old.w / 2 - w / 2), y: Math.round(old.y + old.h / 2 - h / 2), w, h };
+  const fits = (b: Room["net"]) => inside(room, b) && !taken(room, b, [{ kind: "fixture", which: "net" }]);
+  if (fits(box)) return box;
+  // against a wall: slide it in
+  const slid = { ...box, x: Math.max(0, Math.min(room.w - w, box.x)), y: Math.max(0, Math.min(room.h - h, box.y)) };
+  return fits(slid) ? slid : old;
+}
 
 // A saved state brought up to the current version, or null if it cannot be.
 export function migrate(state: unknown, from: unknown, steps: Record<number, Migration> = MIGRATIONS, to = VERSION): unknown {

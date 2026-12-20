@@ -2,7 +2,7 @@ import { climRect, rackRect, switchRect, type Rect } from "../sim/geometry";
 import { floodGbps } from "../sim/events";
 import { cableGbps, linkCapacity, linkOf, uplinkCapacity, uplinkGbps } from "../sim/network";
 import type { GameState, Rack, Room } from "../sim/state";
-import { buildNetwork, railPath, uplinkPath, pathLength, pathPoint, type CableNet, type Pt } from "./cables";
+import { boxPaths, buildNetwork, railPath, pathLength, pathPoint, type BoxEnd, type CableNet, type Pt } from "./cables";
 import { DOT, toScreen, type Camera } from "./camera";
 import { SERVER_COLOR } from "./equipment";
 import { PALETTE as P } from "./palette";
@@ -13,6 +13,7 @@ import { PALETTE as P } from "./palette";
 interface Cable {
   path: Pt[];
   kind: "rack" | "uplink";
+  fromBox: boolean; // starts on a port of the network box
   full: boolean; // asked for more than it carries: this is the bottleneck
   lit: boolean; // belongs to what is selected
 }
@@ -25,20 +26,31 @@ export interface Links {
 
 export function buildLinks(state: GameState, room: Room, selected: number | null = null): Links {
   const cables: Cable[] = [];
+  // everything plugged into the box is laid out together, so its ports and lanes never cross
+  const direct = room.racks.filter((r) => linkOf(r) === 0);
+  const ends: BoxEnd[] = [...room.switches.map((sw) => ({ rect: switchRect(sw), kind: "switch" as const })), ...direct.map((r) => ({ rect: rackRect(r), kind: "rack" as const }))];
+  const fromBox = boxPaths(room.net, ends);
   const uplinks = new Map<number, Pt[]>();
   room.switches.forEach((sw, i) => {
-    const path = uplinkPath(room.net, switchRect(sw), i);
+    const path = fromBox[i]!;
     uplinks.set(sw.id, path);
-    cables.push({ path, kind: "uplink", full: uplinkGbps(state, room, sw.id) > uplinkCapacity(sw), lit: sw.id === selected });
+    cables.push({ path, kind: "uplink", fromBox: true, full: uplinkGbps(state, room, sw.id) > uplinkCapacity(sw), lit: sw.id === selected });
   });
   const routes = room.racks.map((rack) => {
     const link = linkOf(rack);
     if (link === null) return null;
+    const full = cableGbps(state, rack) > linkCapacity(room, rack);
+    const lit = rack.id === selected || link === selected;
+    if (link === 0) {
+      const path = fromBox[room.switches.length + direct.indexOf(rack)]!;
+      cables.push({ path, kind: "rack", fromBox: true, full, lit });
+      return path;
+    }
     const i = room.switches.findIndex((s) => s.id === link);
-    const sw = room.switches[i];
-    const path = railPath(sw ? switchRect(sw) : room.net, rackRect(rack), i + 1);
-    cables.push({ path, kind: "rack", full: cableGbps(state, rack) > linkCapacity(room, rack), lit: rack.id === selected || link === selected });
-    return sw ? [...uplinks.get(sw.id)!, ...path] : path;
+    const sw = room.switches[i]!;
+    const path = railPath(switchRect(sw), rackRect(rack), i + 1);
+    cables.push({ path, kind: "rack", fromBox: false, full, lit });
+    return [...uplinks.get(sw.id)!, ...path];
   });
   return { cables, routes, power: buildNetwork(room.power, [...room.racks.map(rackRect), ...room.clims.map(climRect)]) };
 }
@@ -84,8 +96,16 @@ export function drawLinks(ctx: CanvasRenderingContext2D, cam: Camera, links: Lin
     stroke(ctx, cam, c.path, 0);
   }
   ctx.globalAlpha = 1;
-  // the plug in the top of each rack
+  // the plug in the top of each rack, and the port each cable takes on the box
   const u = DOT * cam.zoom;
+  for (const c of links.cables) {
+    if (!c.fromBox) continue;
+    const [x, y] = toScreen(cam, ...c.path[0]!);
+    const side = c.path[1]![0] > c.path[0]![0] ? 1 : -1;
+    const ph = (c.kind === "uplink" ? 0.55 : 0.4) * u;
+    ctx.fillStyle = c.full ? P.alert : c.lit ? P.cold : P.txt;
+    ctx.fillRect(side > 0 ? x - 0.35 * u : x - 0.05 * u, y - ph / 2, 0.4 * u, ph);
+  }
   for (const c of links.cables) {
     if (c.kind !== "rack") continue;
     const [x, y] = toScreen(cam, ...c.path[c.path.length - 1]!);

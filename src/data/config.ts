@@ -3,7 +3,7 @@ export const CONFIG = {
   room: { w: 400, h: 225 },
   // Heat is computed on cells of heatCell × heatCell dots.
   heatCell: 2,
-  network: { w: 4, h: 6 },
+  network: { w: 5, h: 10 },
   power: { w: 5, h: 8 },
   startCapKw: 48,
   startCash: 30000,
