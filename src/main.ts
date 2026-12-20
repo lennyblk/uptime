@@ -21,6 +21,8 @@ import { airing, filterAttack, powered, running as eventRunning } from "./sim/ev
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog } from "./sim/upgrades";
 import { fire, hire, refreshRecruits } from "./sim/staff";
 import { openTeam } from "./ui/team";
+import { openAi } from "./ui/ai";
+import { launchAi, setAi, setAiPrice, trainAi } from "./sim/ai";
 import { openUpgrades } from "./ui/upgradeswin";
 import { rackRect, type Rect } from "./sim/geometry";
 import { isTidy, serversByContract } from "./sim/contracts";
@@ -309,6 +311,18 @@ function buyUpgrade(what: Upgrade): void {
 }
 let upgWin: ReturnType<typeof openUpgrades> | null = null;
 
+// The AI platform window.
+let aiWin: ReturnType<typeof openAi> | null = null;
+function showAi(): void {
+  if (aiWin) return;
+  aiWin = openAi(() => state, {
+    launch() { const r = launchAi(state); if (r) pushLog(state, r); refresh(); },
+    price(p) { setAiPrice(state, p); refresh(); },
+    train() { const r = trainAi(state); if (r) pushLog(state, r); refresh(); },
+    rack(id, on) { const r = room.racks.find((x) => x.id === id); if (r) setAi(r, on); refresh(); },
+  }, () => { aiWin = null; });
+}
+
 // The team window: who works here, and who could.
 let teamWin: ReturnType<typeof openTeam> | null = null;
 function showTeam(tab?: "team" | "hire"): void {
@@ -344,6 +358,8 @@ function rackOp(rackId: number, o: RackOp): void {
   else if (o.kind === "watchdog") refused = buyWatchdog(state, rack);
   else if (o.kind === "firewall") refused = buyFirewall(state, rack);
   else if (o.kind === "market") showMarket(rack.compute ? coinOf(rack) : undefined);
+  else if (o.kind === "ai") setAi(rack, o.on);
+  else if (o.kind === "aiwin") showAi();
   if (refused) pushLog(state, refused);
   refresh();
 }
@@ -352,6 +368,7 @@ function refresh(): void {
   marketWin?.update();
   rackWin?.update();
   teamWin?.update();
+  aiWin?.update();
   upgWin?.update();
   topbar.update(speed);
   toolbar.update(tool, actionSet());
@@ -376,6 +393,7 @@ function mountUi(): void {
     },
     () => showMarket(),
     () => showTeam(),
+    () => showAi(),
   );
   left = mountLeftPanel(
     document.getElementById("left")!,
@@ -710,7 +728,7 @@ window.addEventListener("keydown", (e) => {
   // tools left to right on the letters printed a z e r (whatever the layout);
   // a window over the game keeps them, space still pauses
   const shortcut: Record<string, Tool> = { escape: { kind: "select" }, a: { kind: "select" }, z: { kind: "move" }, e: { kind: "cable" }, r: { kind: "demolish" } };
-  const next = rackWin || marketWin || teamWin || upgWin ? undefined : shortcut[e.key.toLowerCase()];
+  const next = rackWin || marketWin || teamWin || upgWin || aiWin ? undefined : shortcut[e.key.toLowerCase()];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     carrying = false;

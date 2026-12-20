@@ -2,11 +2,12 @@ import { CONFIG } from "../data/config";
 import { inside, taken } from "./actions";
 import { createMarket } from "./market";
 import { createRecruits, techsToStaff } from "./staff";
+import { createAi } from "./ai";
 import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
 const FORMER_NAMES = ["provider-manager"]; // the game's name in older saves
-const VERSION = 4;
+const VERSION = 5;
 
 // MIGRATIONS[v] turns a saved state of version v into one of version v + 1.
 // When the save format changes: bump VERSION and add the step from the
@@ -30,6 +31,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     const staff = techsToStaff(ids, Number.isInteger(techs) ? techs : 0);
     return { ...s, nextId: ids.nextId, staff, recruits: createRecruits(ids.rng) };
   },
+  // 4 → 5: the AI platform, not launched yet.
+  4: (s) => ({ ...s, ai: createAi() }),
 };
 
 function grownBox(room: Room): Room["net"] {

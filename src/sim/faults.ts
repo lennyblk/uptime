@@ -3,6 +3,7 @@ import { RACK, SERVERS } from "../data/equipment";
 import { FAULTS } from "../data/faults";
 import { UPGRADES } from "../data/upgrades";
 import { computing } from "./compute";
+import { serving } from "./ai";
 import { COMPUTE } from "../data/compute";
 import { isTidy, random } from "./contracts";
 import { pushLog } from "./log";
@@ -15,7 +16,7 @@ import type { Clim, GameState, Rack, Refusal } from "./state";
 export function stepFaults(state: GameState): void {
   const live = new Set(state.contracts.filter((c) => state.minute > c.signedAt + CONTRACTS.graceMinutes).map((c) => c.id));
   // a big fleet breaks down more often, server for server
-  const sold = state.site.rooms.reduce((n, room) => n + room.racks.reduce((m, r) => m + r.servers.filter((x) => x.contractId !== null || computing(r, x)).length, 0), 0);
+  const sold = state.site.rooms.reduce((n, room) => n + room.racks.reduce((m, r) => m + r.servers.filter((x) => x.contractId !== null || computing(r, x) || serving(r, x)).length, 0), 0);
   const fleet = 1 + sold / FAULTS.fleetPerFactor;
   for (const room of state.site.rooms) {
     for (const rack of room.racks) {
@@ -27,7 +28,7 @@ export function stepFaults(state: GameState): void {
           }
           continue;
         }
-        const working = computing(rack, server);
+        const working = computing(rack, server) || serving(rack, server);
         if (!working && (server.contractId === null || !live.has(server.contractId))) continue;
         const factor = ((rack.hot ? FAULTS.hotFactor : rack.warm ? FAULTS.warmFactor : 1) * fleet * (working ? COMPUTE.faultFactor : 1)) / 60;
         const roll = random(state);

@@ -50,5 +50,6 @@ export function setCompute(state: GameState, rack: Rack, on: boolean, coin?: Coi
     return;
   }
   rack.compute = true;
+  delete rack.ai;
   rack.coin = coin ?? bestCoin(state, rack);
 }

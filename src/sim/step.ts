@@ -1,5 +1,6 @@
 import { CONFIG } from "../data/config";
 import { stepCompute } from "./compute";
+import { stepAi } from "./ai";
 import { stepContracts } from "./contracts";
 import { airing, powered, running, stepEvents } from "./events";
 import { stepFaults } from "./faults";
@@ -38,6 +39,7 @@ export function step(state: GameState): void {
   stepUpgrades(state);
   stepContracts(state);
   stepCompute(state);
+  stepAi(state);
   stepMails(state);
   stepGoals(state);
 }

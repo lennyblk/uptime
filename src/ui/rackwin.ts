@@ -1,3 +1,4 @@
+import { rackAiCapacity, serving } from "../sim/ai";
 import { COIN_IDS, COINS, type CoinId } from "../data/compute";
 import { CONFIG } from "../data/config";
 import { FAULTS } from "../data/faults";
@@ -26,7 +27,8 @@ export type RackOp =
   | { kind: "add"; server: ServerKind }
   | { kind: "plug"; target: number }
   | { kind: "mine"; coin: CoinId | null }
-  | { kind: "watchdog" | "firewall" | "market" };
+  | { kind: "ai"; on: boolean }
+  | { kind: "watchdog" | "firewall" | "market" | "aiwin" };
 
 // The rack window: the rack drawn on the left, servers dragged to reorder and
 // clicked to pick; on the right what can be done, each with a line saying why.
@@ -78,7 +80,7 @@ export function openRackWindow(
     // rebuilt when what is shown changes shape; live figures are refreshed in place
     const next = JSON.stringify([
       picked, tab, rack.servers.map((s) => [s.id, s.contractId, s.fault?.kind ?? "", s.fault?.until === null]),
-      rack.compute, rack.coin, rack.watchdog, rack.firewall, rack.link, state.monitoring,
+      rack.compute, rack.coin, rack.ai, state.ai.launched, rack.watchdog, rack.firewall, rack.link, state.monitoring,
       getRoom().switches.length, KINDS.map((k) => checkAddServer(state, getRoom(), ...inside(rack), k)),
       state.cash >= NET.firewallPrice, state.cash >= UPGRADES.watchdog.price, soldServers(state) >= UPGRADES.watchdog.unlock,
       getRoom().racks.map((r) => [r.id, rackU(r)]),
@@ -105,6 +107,7 @@ export function openRackWindow(
       chip(() => fmtTemp(rackTemp(room, rack)), () => (isThrottled(room, rack) ? "alert" : isWarm(room, rack) ? "heat" : "cold")),
       chip(() => fmtKw(rackKwOf(rack)), () => "dim"),
       chip(() => (linkOf(rack) === null ? t("rack.unplugged") : `${fmtNum(cableGbps(state, rack))}/${linkCapacity(room, rack)} Gbit/s`), () => (linkOf(rack) === null || rack.slow ? "alert" : "dim")),
+      ...(rack.ai ? [chip(() => `${t("card.modeAi")} · ${t("ai.capacity", { n: fmtNum(Math.round(rackAiCapacity(getState(), rack))) })}`, () => "ai")] : []),
       ...(rack.compute ? [chip(() => `${t("card.modeCompute")} ${COINS[coinOf(rack)].ticker} · ${fmtEurRate(rackComputePerHour(getState(), rack))}`, () => "gold")] : []),
     );
     left.replaceChildren(drawRack(state, room, rack));
@@ -165,6 +168,7 @@ export function openRackWindow(
     if (s.fault) who.append(el("span", "badge alert", t(`fault.${s.fault.kind}` as Key)));
     else if (c) who.append(el("span", "badge client", `${c.client} #${c.no}`));
     else if (computing(rack, s)) who.append(el("span", "badge gold", `${t("card.computing")} ${COINS[coinOf(rack)].ticker}`));
+    else if (serving(rack, s)) who.append(el("span", "badge ai", t("card.modeAi")));
     else who.append(el("span", "badge free", t("card.free")));
     b.append(top, who);
     b.addEventListener("click", () => { picked = s.id; tab = "server"; key = ""; update(); });
@@ -240,6 +244,18 @@ export function openRackWindow(
         }),
         button(`${t("action.market")} ↗`, () => run({ kind: "market" }))));
     }
+    // the AI platform
+    if (rack.ai) {
+      const seats = el("span", "ai big");
+      live.push(() => { seats.textContent = t("ai.capacity", { n: fmtNum(Math.round(rackAiCapacity(getState(), rack))) }); });
+      out.push(option("ai", t("rack.aiOn"), t("rack.aiWhy"), seats,
+        button(t("ai.take"), () => run({ kind: "ai", on: false })),
+        button(`${t("rack.aiOpen")} ↗`, () => run({ kind: "aiwin" }))));
+    } else {
+      out.push(option("ai", t("rack.aiTitle"), state.ai.launched ? t("rack.aiWhy") : t("rack.aiLocked"),
+        ...(state.ai.launched ? [button(t("ai.give"), () => run({ kind: "ai", on: true }), { disabled: linkOf(rack) === null, cls: "ai-btn" })] : []),
+        button(`${t("rack.aiOpen")} ↗`, () => run({ kind: "aiwin" }))));
+    }
     // network
     out.push(option("network", t("rack.cableTitle"), t("rack.cableWhy"),
       ...linkActions(state, room, rack).map((a) => button(a.label, () => run({ kind: "plug", target: Number(a.id.slice(5)) }), { disabled: a.disabled })),
@@ -261,7 +277,7 @@ export function openRackWindow(
     const headLine = el("div", `server-head ${s.kind}`);
     headLine.append(el("span", "hi", t(`item.${s.kind}.name` as Key)),
       el("span", "dim", ` · ${SERVERS[s.kind].u}U · ${fmtKw(SERVERS[s.kind].kw)} · `),
-      el("span", c ? "cold" : computing(rack, s) ? "gold" : "dim", c ? `${c.client} #${c.no}` : computing(rack, s) ? t("card.computing") : t("card.free")));
+      el("span", c ? "cold" : computing(rack, s) ? "gold" : serving(rack, s) ? "ai" : "dim", c ? `${c.client} #${c.no}` : computing(rack, s) ? t("card.computing") : serving(rack, s) ? t("card.modeAi") : t("card.free")));
     const out: HTMLElement[] = [headLine];
     if (s.fault) out.push(el("p", "alert", `${t(`fault.${s.fault.kind}` as Key)}${s.fault.until !== null ? ` · ${t("rack.until")} ${Math.max(0, Math.ceil(s.fault.until - state.minute))} min` : ""}`));
     if (s.fault?.kind !== "part") out.push(option("repair", t("action.reboot"), t(s.fault?.kind === "freeze" ? "rack.rebootWhy" : "rack.rebootOkWhy", { min: FAULTS.rebootMinutes }),

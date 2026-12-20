@@ -87,7 +87,7 @@ test("texts quote the game's own numbers, in both languages", () => {
 test("no text is left with an unfilled {slot}", () => {
   for (const l of ["fr", "en"] as const) {
     setLang(l);
-    for (const k of Object.keys(fr) as Key[]) if (k !== "log.rack" && k !== "log.rackShort" && k !== "upg.locked" && k !== "card.linkSwitch" && !k.startsWith("ghost.") && k !== "event.spareNeeded" && k !== "top.marketHelp" && k !== "market.range" && k !== "market.mining" && !/^team\.(payroll|level|years|reacts|onRack|count)$|^upg\.(lockedShort|contracted)$/.test(k) && !/^rack\.(reboot|rebootOk|replace|replaceStock|move|moveWhy)Why|^rack\.moveWhyClient/.test(k) && !k.startsWith("goal.")) expect(t(k), k).not.toMatch(/\{\w+\}/);
+    for (const k of Object.keys(fr) as Key[]) if (k !== "log.rack" && k !== "log.rackShort" && k !== "upg.locked" && k !== "card.linkSwitch" && !k.startsWith("ghost.") && k !== "event.spareNeeded" && k !== "top.marketHelp" && k !== "market.range" && k !== "market.mining" && !/^team\.(payroll|level|years|reacts|onRack|count)$|^upg\.(lockedShort|contracted)$|^ai\.(market|earned|capacity|trainingLeft|priceEst|trainNext|trainingNow)$/.test(k) && !/^rack\.(reboot|rebootOk|replace|replaceStock|move|moveWhy)Why|^rack\.moveWhyClient/.test(k) && !k.startsWith("goal.")) expect(t(k), k).not.toMatch(/\{\w+\}/);
   }
   setLang("fr");
 });

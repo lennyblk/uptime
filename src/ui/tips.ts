@@ -21,7 +21,7 @@ export interface Tip {
 const racks = (s: GameState): Rack[] => s.site.rooms.flatMap((r) => r.racks);
 const servers = (s: GameState): { rack: Rack; server: Server }[] => racks(s).flatMap((rack) => rack.servers.map((server) => ({ rack, server })));
 // free, healthy and plugged in, yet doing nothing
-const isIdle = (rack: Rack, server: Server) => server.contractId === null && !server.fault && !rack.compute && linkOf(rack) !== null;
+const isIdle = (rack: Rack, server: Server) => server.contractId === null && !server.fault && !rack.compute && !rack.ai && linkOf(rack) !== null;
 const idle = (s: GameState) => servers(s).filter(({ rack, server }) => isIdle(rack, server)).length;
 const brokenMiner = (r: Rack) => !!r.compute && r.servers.some((x) => x.contractId === null && (x.fault?.kind === "freeze" || x.fault?.kind === "part"));
 const warm = (r: Rack) => !!(r.warm || r.hot);

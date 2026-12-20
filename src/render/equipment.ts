@@ -102,10 +102,10 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   ctx.lineWidth = state === "selected" ? 2 : 1;
   ctx.stroke();
   const sold = rack.servers.flatMap((s) => (s.contractId === null ? [] : [clients.get(s.contractId)]));
-  // a mining rack wears a gold frame
-  if (rack.compute && state !== "selected" && !hot) {
+  // a mining rack wears a gold frame, a platform one a lime frame
+  if ((rack.compute || rack.ai) && state !== "selected" && !hot) {
     ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = P.gold;
+    ctx.strokeStyle = rack.ai ? P.ai : P.gold;
     ctx.lineWidth = 1;
     roundRect(ctx, x, y, w, h, 6 * cam.zoom);
     ctx.stroke();
@@ -125,7 +125,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   if (text) {
     setFont(ctx, fs);
     const temp = rackTemp(room, rack);
-    const auto = `${rack.compute ? " €" : ""}${rack.watchdog ? " ↻" : ""}${rack.firewall ? " ⛨" : ""}`;
+    const auto = `${rack.compute ? " €" : ""}${rack.ai ? " IA" : ""}${rack.watchdog ? " ↻" : ""}${rack.firewall ? " ⛨" : ""}`;
     pair(ctx, x + pad, x + w - pad, y + pad / 2 + fs / 2,
       [t("log.rack", { n: rack.no }), t("log.rackShort", { n: rack.no })], P.hi,
       hot || warm ? `⚠ ${fmtTemp(temp)}` : fmtTemp(temp), hot ? P.alert : warm ? P.heat : P.dim);
@@ -153,20 +153,21 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     const client = contract?.client;
     const color = SERVER_COLOR[b.kind];
     const fault = rack.servers.find((s) => s.id === b.serverId)?.fault;
-    const mining = rack.compute && client === undefined && !fault && linkOf(rack) !== null;
+    const mining = (rack.compute || rack.ai) && client === undefined && !fault && linkOf(rack) !== null;
+    const tint = rack.ai ? P.ai : P.gold;
     if (mining) {
-      // at work: gold, with stripes running across it
+      // at work: gold (lime for the platform), with stripes running across it
       ctx.save();
       ctx.beginPath();
       ctx.rect(sx + 2, top, sw - 4, bh);
       ctx.clip();
       ctx.globalAlpha = 0.1;
-      ctx.fillStyle = P.gold;
+      ctx.fillStyle = tint;
       ctx.fillRect(sx + 2, top, sw - 4, bh);
       ctx.globalAlpha = 0.14;
       const step = Math.max(8, 11 * cam.zoom);
       const run = ((performance.now() / 40) % step);
-      ctx.strokeStyle = P.gold;
+      ctx.strokeStyle = tint;
       ctx.lineWidth = Math.max(1, step / 5);
       ctx.beginPath();
       for (let k = -bh - step; k < sw + bh; k += step) {
@@ -176,7 +177,7 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
       ctx.stroke();
       ctx.restore();
       ctx.globalAlpha = 0.6;
-      ctx.strokeStyle = P.gold;
+      ctx.strokeStyle = tint;
       ctx.lineWidth = 1;
       ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
       ctx.globalAlpha = 1;
@@ -200,15 +201,15 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
     // which stays readable far out so a contract can be spotted without zooming
     const bandFs = Math.min(Math.max(fs, 8), Math.floor(bh - 2));
     if (bandFs >= 6) {
-      ctx.fillStyle = client !== undefined ? P.bg : mining ? P.gold : color;
+      ctx.fillStyle = client !== undefined ? P.bg : mining ? tint : color;
       setFont(ctx, bandFs);
       const room = sw - 4 - Math.max(2, pad * 0.6) * 2;
       const x0 = sx + 2 + Math.max(2, pad * 0.6);
       const kind = t(`short.${b.kind}`);
       const tag = contract ? `#${contract.no}` : "";
-      const coin = COINS[coinOf(rack)].ticker;
+      const coin = rack.ai ? t("ai.short") : COINS[coinOf(rack)].ticker;
       const options = contract ? [`${kind} · ${client} ${tag}`, `${client} ${tag}`, tag]
-        : mining ? [`${kind} · ${t("card.computing")} ${coin}`, `${t("card.computing")} ${coin}`, coin]
+        : mining ? [`${kind} · ${t(rack.ai ? "ai.serving" : "card.computing")} ${coin}`, `${t(rack.ai ? "ai.serving" : "card.computing")} ${coin}`, coin]
         : text ? [kind] : [];
       const label = options.find((o) => ctx.measureText(o).width <= room);
       if (label) ctx.fillText(label, x0, top + bh / 2);

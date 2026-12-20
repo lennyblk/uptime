@@ -2,6 +2,7 @@ import { CONFIG } from "../data/config";
 import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
 import { netPerHour } from "../sim/contracts";
 import { computePerHour } from "../sim/compute";
+import { aiPerHour } from "../sim/ai";
 import { airTemp } from "../sim/heat";
 import { usedKw } from "../sim/power";
 import type { GameState } from "../sim/state";
@@ -31,6 +32,7 @@ export function mountTopbar(
   onMenu: () => void,
   onMarket: () => void,
   onTeam: () => void,
+  onAi: () => void,
 ): { update(speed: number): void } {
   const menu = el("button", "menubtn", t("top.menu"));
   menu.type = "button";
@@ -80,7 +82,16 @@ export function mountTopbar(
   teamBtn.append(teamIcon, el("span", "market-label", t("top.teamBtn")), teamCount);
   teamBtn.title = t("top.teamHelp");
   teamBtn.addEventListener("click", onTeam);
-  root.append(teamBtn, marketStat);
+  // the AI platform
+  const aiBtn = el("button", "market-btn ai-top");
+  aiBtn.type = "button";
+  const aiIcon = el("span", "market-icon");
+  aiIcon.innerHTML = ICONS.ai;
+  const aiEarn = el("span", "market-earn");
+  aiBtn.append(aiIcon, el("span", "market-label", t("top.aiBtn")), aiEarn);
+  aiBtn.title = t("top.aiHelp");
+  aiBtn.addEventListener("click", onAi);
+  root.append(teamBtn, aiBtn, marketStat);
 
   return {
     update(speed: number) {
@@ -108,6 +119,8 @@ export function mountTopbar(
       market.textContent = mining > 0 ? `+${fmtEurRate(mining)}` : "";
       marketStat.classList.toggle("earning", mining > 0);
       marketStat.title = t("top.marketHelp", { earned: fmtEur(s.stats.computeEarned) });
+      const ai = aiPerHour(s);
+      aiEarn.textContent = ai > 0 ? `+${fmtEurRate(ai)}` : "";
       teamCount.textContent = s.staff.length > 0 ? String(s.staff.length) : "";
     },
   };

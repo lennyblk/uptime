@@ -10,6 +10,7 @@ export const PALETTE = {
   heat: "#d9a648",
   alert: "#e0574f",
   gold: "#c9bd8f", // mining: a soft sand, kept apart from the amber of heat
+  ai: "#a6c46e", // the AI platform: a soft lime
   // server kinds, so a rack reads at a glance
   web: "#6f9fe0",
   storage: "#a397e8",

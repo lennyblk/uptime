@@ -121,7 +121,7 @@ function money(state: GameState): HTMLElement {
     r.append(el("span", "", label), el("span", "", fmtNum(Math.round(v))));
     return r;
   };
-  const inn = f.clients + f.mining;
+  const inn = f.clients + f.mining + f.ai;
   const out = f.elec + f.rent + f.staff + f.upkeep + f.penalties;
   const head = (label: string, v: number, cls: string) => {
     const r = el("div", `flow-head ${cls}`);
@@ -130,6 +130,7 @@ function money(state: GameState): HTMLElement {
   };
   s.append(head(t("money.in"), inn, "cold"), line(t("money.clients"), f.clients));
   if (f.mining > 0) s.append(line(t("money.mining"), f.mining, "dim gold"));
+  if (f.ai > 0) s.append(line(t("money.ai"), f.ai, "dim ai"));
   s.append(head(t("money.out"), -out, "heat"), line(t("card.elec"), f.elec));
   s.append(line(t("room.rent"), f.rent));
   if (f.staff > 0) s.append(line(t("team.title"), f.staff));
@@ -188,7 +189,7 @@ function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
   open.dataset.open = String(rack.id);
   return [
     el("div", "hi", t("log.rack", { n: rack.no })),
-    row(t("card.mode"), rack.compute ? `${t("card.modeCompute")} ${COINS[coinOf(rack)].ticker}` : t("card.modeClients"), rack.compute ? "gold" : "hi"),
+    row(t("card.mode"), rack.ai ? t("card.modeAi") : rack.compute ? `${t("card.modeCompute")} ${COINS[coinOf(rack)].ticker}` : t("card.modeClients"), rack.ai ? "ai" : rack.compute ? "gold" : "hi"),
     row(t("card.u"), `${rackU(rack)}U / ${RACK.u}U`, "hi"),
     row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "cold"),
     row(t("card.link"), linkOf(rack) === null ? t("rack.unplugged") : fmtLoad(cableGbps(state, rack), linkCapacity(room, rack)), linkOf(rack) === null || rack.slow ? "alert" : "hi"),

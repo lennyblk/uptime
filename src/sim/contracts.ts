@@ -1,4 +1,5 @@
 import { staffPerHour } from "./staff";
+import { aiPerHour } from "./ai";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { FAULTS, SATISFACTION } from "../data/faults";
@@ -93,7 +94,7 @@ export interface Estimate {
 
 export function offerEstimate(state: GameState, o: Offer): Estimate {
   const spec = SERVERS[o.kind];
-  const free = allServers(state).filter((x) => x.server.kind === o.kind && x.server.contractId === null && !x.rack.compute).length;
+  const free = allServers(state).filter((x) => x.server.kind === o.kind && x.server.contractId === null && !x.rack.compute && !x.rack.ai).length;
   const missing = Math.max(0, o.count - free);
   const kw = o.count * spec.kw;
   const marginPerHour = o.perHour - kw * CONFIG.kwhPrice;
@@ -113,11 +114,11 @@ function assign(state: GameState): void {
     if (have >= c.count) continue;
     // tidy first: racks already holding the contract, then those with the most free of its kind
     const free = new Map<Rack, number>();
-    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null && !x.rack.compute && linkOf(x.rack) !== null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
+    for (const x of servers) if (x.server.kind === c.kind && x.server.contractId === null && !x.rack.compute && !x.rack.ai && linkOf(x.rack) !== null) free.set(x.rack, (free.get(x.rack) ?? 0) + 1);
     const rank = (r: Rack) => (mine.some((m) => m.rack === r) ? 100 : 0) + (free.get(r) ?? 0);
     for (const x of [...servers].sort((a, b) => rank(b.rack) - rank(a.rack))) {
       if (have >= c.count) break;
-      if (x.server.kind === c.kind && x.server.contractId === null && !x.rack.compute && linkOf(x.rack) !== null) {
+      if (x.server.kind === c.kind && x.server.contractId === null && !x.rack.compute && !x.rack.ai && linkOf(x.rack) !== null) {
         x.server.contractId = c.id;
         have++;
       }
@@ -204,7 +205,7 @@ export function rentPerHour(state: GameState): number {
 
 // A spare for a traffic spike: a free server of the kind, installed and working.
 export function hasSpare(state: GameState, kind: ServerKind): boolean {
-  return allServers(state).some((x) => x.server.kind === kind && x.server.contractId === null && !x.rack.compute && !x.server.fault);
+  return allServers(state).some((x) => x.server.kind === kind && x.server.contractId === null && !x.rack.compute && !x.rack.ai && !x.server.fault);
 }
 
 // Asks for more money. A good reputation helps; a refusal
@@ -232,6 +233,7 @@ export interface MoneyFlow {
   rent: number;
   staff: number;
   upkeep: number; // automation, staff excluded
+  ai: number; // the player's AI platform
 }
 export function moneyPerHour(state: GameState): MoneyFlow {
   const staff = staffPerHour(state);
@@ -243,6 +245,7 @@ export function moneyPerHour(state: GameState): MoneyFlow {
     rent: rentPerHour(state),
     staff,
     upkeep: upkeepPerHour(state) - staff,
+    ai: aiPerHour(state),
   };
   const owned = serversByContract(state);
   for (const c of state.contracts) {
@@ -255,7 +258,7 @@ export function moneyPerHour(state: GameState): MoneyFlow {
 
 export function netPerHour(state: GameState): number {
   const f = moneyPerHour(state);
-  return f.clients + f.mining - f.penalties - f.elec - f.rent - f.staff - f.upkeep;
+  return f.clients + f.mining + f.ai - f.penalties - f.elec - f.rent - f.staff - f.upkeep;
 }
 
 // One game minute of business: offers come and go, contracts earn, pay

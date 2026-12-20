@@ -34,7 +34,7 @@ export function connect(room: Room, rack: Rack, target: number | null): Refusal 
 // in a compute rack the free ones too.
 export function rackGbps(rack: Rack): number {
   let sum = 0;
-  for (const s of rack.servers) if ((s.contractId !== null || rack.compute) && !s.fault) sum += NET.gbps[s.kind];
+  for (const s of rack.servers) if ((s.contractId !== null || rack.compute || rack.ai) && !s.fault) sum += NET.gbps[s.kind];
   return sum;
 }
 
