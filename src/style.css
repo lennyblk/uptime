@@ -427,3 +427,6 @@ h2 { margin: 0 0 8px; font: inherit; }
 @media (max-width: 860px) { .rack-body { grid-template-columns: 1fr; } .rack-draw { position: static; } }
 .slot.server.u1 { flex-direction: row; align-items: center; gap: 8px; padding: 0 10px; }
 .slot.server.u1 .slot-top { flex: 1; }
+.open-rack { margin-top: 8px; width: 100%; padding: 6px; font: inherit; color: var(--cold); background: none; border: 1px solid color-mix(in srgb, var(--cold) 50%, transparent); border-radius: var(--r1); cursor: pointer; }
+.open-rack:hover { background: color-mix(in srgb, var(--cold) 10%, transparent); }
+#left .gold { color: var(--gold); }

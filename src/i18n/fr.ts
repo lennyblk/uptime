@@ -421,6 +421,8 @@ export const fr = {
   "rack.orderWhy": "plus haut = moins de latence. mets en haut les clients qui demandent une réponse rapide.",
   "rack.removeWhy": "revendu au prix indiqué. la place se libère tout de suite.",
   "rack.removeWhyClient": "attention : le client perd ce serveur, son contrat en souffrira.",
+  "card.openRack": "ouvrir la baie",
+  "card.faults": "en panne",
 } as const;
 
 export type Key = keyof typeof fr;

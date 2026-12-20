@@ -423,4 +423,6 @@ export const en: Record<Key, string> = {
   "rack.orderWhy": "higher = lower latency. put clients who need fast answers at the top.",
   "rack.removeWhy": "sold back at the price shown. the space frees up at once.",
   "rack.removeWhyClient": "careful: the client loses this server, its contract will suffer.",
+  "card.openRack": "open the rack",
+  "card.faults": "broken",
 };

@@ -16,7 +16,7 @@ import { replyMail } from "./sim/mails";
 import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
-import { connect, moveInRack, reorderServer, upgradeSwitch } from "./sim/network";
+import { connect, reorderServer, upgradeSwitch } from "./sim/network";
 import { airing, filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect, type Rect } from "./sim/geometry";
@@ -346,16 +346,6 @@ function mountUi(): void {
     document.getElementById("left")!,
     () => state,
     () => selectedId,
-    (rackId, serverId) => {
-      const rack = room.racks.find((r) => r.id === rackId);
-      if (rack) removeServer(state, rack, serverId);
-      refresh();
-    },
-    () => selectedServer,
-    (id) => {
-      pickServer(id);
-      refresh();
-    },
     (what) => {
       let refused = null;
       if (what === "monitoring") refused = buyMonitoring(state);
@@ -368,17 +358,7 @@ function mountUi(): void {
       if (refused) pushLog(state, refused);
       refresh();
     },
-    (serverId, by) => {
-      const rack = room.racks.find((r) => r.id === selectedId);
-      if (rack) moveInRack(rack, serverId, by);
-      refresh();
-    },
-    (target) => {
-      const rack = room.racks.find((r) => r.id === selectedId);
-      const refused = rack ? connect(room, rack, target) : null;
-      if (refused) pushLog(state, refused);
-      refresh();
-    },
+    (rackId) => showRack(rackId, null),
   );
   right = mountRightPanel(
     document.getElementById("right")!,

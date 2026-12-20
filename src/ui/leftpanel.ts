@@ -1,17 +1,14 @@
-import { linkActions } from "./actions";
 import { CONFIG } from "../data/config";
-import { CONTRACTS } from "../data/contracts";
-import { NET } from "../data/network";
-import { latencyMs, linkCapacity, linkOf, portsOf, portsUsed, uplinkCapacity, cableGbps, uplinkGbps } from "../sim/network";
+import { linkCapacity, linkOf, portsOf, portsUsed, uplinkCapacity, cableGbps, uplinkGbps } from "../sim/network";
 import { UPGRADES } from "../data/upgrades";
-import { CLIM, RACK, SERVERS } from "../data/equipment";
+import { CLIM, RACK } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtNum, fmtTemp, t } from "../i18n";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rentPerHour } from "../sim/contracts";
-import { coinOf, computing, rackComputePerHour } from "../sim/compute";
+import { coinOf } from "../sim/compute";
 import { COINS } from "../data/compute";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
-import { rackKw, rackU } from "../sim/power";
+import { rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room, Switch } from "../sim/state";
 import { itemKeys } from "./catalog";
 import { el, row } from "./dom";
@@ -131,106 +128,26 @@ function summary(state: GameState, room: Room): HTMLElement {
   return s;
 }
 
-function rackCard(state: GameState, room: Room, rack: Rack, selected: number | null): HTMLElement[] {
-  const kw = rackKw(rack);
-  const hot = isThrottled(room, rack);
-  const warm = !hot && isWarm(room, rack);
-  const contractOf = (id: number | null) => (id === null ? undefined : state.contracts.find((c) => c.id === id));
-  let earns = 0;
-  for (const s of rack.servers) {
-    const c = contractOf(s.contractId);
-    if (c && !s.fault) earns += (c.perHour / c.count) * (rack.hot ? CONTRACTS.throttledRatio : 1);
-  }
-  const computes = rackComputePerHour(state, rack);
-  earns += computes;
-  const used = rackU(rack);
-  const out: HTMLElement[] = [
-    el("div", "hi", t(itemKeys("rack").name)),
-    el("p", "desc", t(itemKeys("rack").desc)),
-    row(t("card.mode"), t(rack.compute ? "card.modeCompute" : "card.modeClients"), rack.compute ? "cold" : "hi"),
-    ...(rack.compute ? [row(t("card.coin"), `${COINS[coinOf(rack)].name} (${COINS[coinOf(rack)].ticker})`, "cold"), el("p", "desc", t("card.computeHelp"))] : []),
-    row(t("card.u"), `${used}U / ${RACK.u}U`),
-    row(t("card.kw"), fmtKw(kw)),
-    row(t("card.heat"), fmtKw(kw)),
-    row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "hi"),
-    row(t("card.state"), t(hot ? "card.throttled" : warm ? "card.warm" : "card.ok"), hot ? "alert" : warm ? "heat" : "cold"),
-    row(t("card.link"), linkName(room, rack), linkOf(rack) === null ? "alert" : "hi"),
-    ...(linkOf(rack) === null ? [] : [row(t("card.load"), fmtLoad(cableGbps(state, rack), linkCapacity(room, rack)), cableGbps(state, rack) > linkCapacity(room, rack) ? "alert" : "hi")]),
-    plugButtons(state, room, rack),
-    ...(rack.slow ? [el("p", "alert", t("card.slowHelp"))] : []),
-    row(t("card.firewall"), t(rack.firewall ? "upg.on" : "card.none"), rack.firewall ? "cold" : "dim"),
-    row(t("card.elec"), fmtEurRate(kw * CONFIG.kwhPrice)),
-    row(t("card.earns"), fmtEurRate(earns), earns > 0 ? "cold" : "hi"),
-  ];
-  // U by U, top of the rack first: one line per server, then the free space.
-  const view = el("div", "uview");
-  let u = 0;
-  const lines: HTMLElement[] = [];
-  for (const s of rack.servers) {
-    const spec = SERVERS[s.kind];
-    const line = el("div", `uline ${s.kind}${s.id === selected ? " picked" : ""}`);
-    line.dataset.pick = String(s.id);
-    const label = spec.u > 1 ? `U${u + 1}–${u + spec.u}` : `U${u + 1}`;
-    u += spec.u;
-    line.append(el("span", "dim ulabel", label), el("span", "uname", t(itemKeys(s.kind).name)));
-    const sub = el("div", "usub");
-    const c = contractOf(s.contractId);
-    const works = computing(rack, s);
-    sub.append(el("span", c || works ? "cold" : "dim", c ? `${t("card.client")} ${c.client} #${c.no}` : works ? t("card.computing") : `${t("card.client")} ${t("card.free")}`));
-    const b = el("button", "remove", `${t("card.remove")} +${fmtEur(spec.price * CONFIG.refundRatio)}`);
-    b.type = "button";
-    b.dataset.rack = String(rack.id);
-    b.dataset.server = String(s.id);
-    sub.append(b);
-    if (linkOf(rack) !== null) {
-      const ms = latencyMs(room, rack, s.id);
-      const net = el("div", "unet");
-      const late = c?.maxMs !== undefined && ms > c.maxMs;
-      net.append(el("span", late ? "alert" : "dim", `${fmtNum(ms)} ms${c?.maxMs !== undefined ? ` / ${c.maxMs}` : ""}`));
-      for (const [by, arrow, label] of [[1, "▲", "card.up"], [-1, "▼", "card.down"]] as const) {
-        const m = el("button", "shift", arrow);
-        m.type = "button";
-        m.title = t(label);
-        m.dataset.shift = String(by);
-        m.dataset.server = String(s.id);
-        net.append(m);
-      }
-      sub.append(net);
-    }
-    if (s.fault) sub.prepend(el("span", "alert", t(`fault.${s.fault.kind}`)));
-    line.append(sub);
-    lines.push(line);
-  }
-  if (u < RACK.u) {
-    const free = el("div", "uline free");
-    free.append(el("span", "dim ulabel", `U${u + 1}–${RACK.u}`), el("span", "dim", t("card.free")));
-    lines.push(free);
-  }
-  view.append(...lines.reverse());
-  out.push(view);
-  return out;
-}
-
 const fmtLoad = (used: number, cap: number) => `${fmtNum(used)} / ${cap} Gbit/s`;
 
-function linkName(room: Room, rack: Rack): string {
-  const link = linkOf(rack);
-  if (link === null) return t("card.unplugged");
-  if (link === 0) return t("card.linkBox");
-  return t("card.linkSwitch", { n: room.switches.find((s) => s.id === link)?.no ?? "?" });
-}
-
-// Where else this rack's cable can go, with the free ports there.
-function plugButtons(state: GameState, room: Room, rack: Rack): HTMLElement {
-  const box = el("div", "plugs");
-  for (const a of linkActions(state, room, rack)) {
-    const b = el("button", "", a.label);
-    b.type = "button";
-    b.disabled = !!a.disabled;
-    b.dataset.plug = a.id.slice("link:".length);
-    box.append(b);
-  }
-  return box;
+// A rack's details live in its window: here only what it is, its state, and
+// the way back to the window.
+function rackCard(state: GameState, room: Room, rack: Rack): HTMLElement[] {
+  const hot = isThrottled(room, rack);
+  const warm = !hot && isWarm(room, rack);
+  const broken = rack.servers.filter((s) => s.fault).length;
+  const open = el("button", "open-rack", `${t("card.openRack")} ↗`);
+  open.type = "button";
+  open.dataset.open = String(rack.id);
+  return [
+    el("div", "hi", t("log.rack", { n: rack.no })),
+    row(t("card.mode"), rack.compute ? `${t("card.modeCompute")} ${COINS[coinOf(rack)].ticker}` : t("card.modeClients"), rack.compute ? "gold" : "hi"),
+    row(t("card.u"), `${rackU(rack)}U / ${RACK.u}U`, "hi"),
+    row(t("card.temp"), fmtTemp(rackTemp(room, rack)), hot ? "alert" : warm ? "heat" : "cold"),
+    row(t("card.link"), linkOf(rack) === null ? t("rack.unplugged") : fmtLoad(cableGbps(state, rack), linkCapacity(room, rack)), linkOf(rack) === null || rack.slow ? "alert" : "hi"),
+    ...(broken > 0 ? [row(t("card.faults"), String(broken), "alert")] : []),
+    open,
+  ];
 }
 
 function switchCard(state: GameState, room: Room, sw: Switch): HTMLElement[] {
@@ -267,28 +184,17 @@ export function mountLeftPanel(
   root: HTMLElement,
   getState: () => GameState,
   getSelected: () => number | null,
-  onRemoveServer: (rackId: number, serverId: number) => void,
-  getServer: () => number | null,
-  onPick: (serverId: number) => void,
   onBuy: (what: Upgrade) => void,
-  onShift: (serverId: number, by: 1 | -1) => void,
-  onPlug: (target: number) => void,
+  onOpen: (rackId: number) => void,
 ): { update(): void } {
   // mousedown, not click: the panel is rebuilt several times a second and a
   // click whose press and release land on two different builds is lost.
   // Assigned, not added: this element outlives a remount (new game, language).
   root.onmousedown = (e) => {
-    const plug = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-plug]");
-    if (plug && !plug.disabled && e.button === 0) return onPlug(Number(plug.dataset.plug));
-    const shift = (e.target as HTMLElement).closest<HTMLElement>("[data-shift]");
-    if (shift && e.button === 0) return onShift(Number(shift.dataset.server), Number(shift.dataset.shift) as 1 | -1);
-    const picked = (e.target as HTMLElement).closest<HTMLElement>("[data-pick]");
-    if (picked && !(e.target as HTMLElement).closest("button") && e.button === 0) return onPick(Number(picked.dataset.pick));
+    const open = (e.target as HTMLElement).closest<HTMLElement>("[data-open]");
+    if (open && e.button === 0) return onOpen(Number(open.dataset.open));
     const buy = (e.target as HTMLElement).closest<HTMLElement>("[data-buy]");
-    if (buy && isRemovePress(e)) return onBuy(buy.dataset.buy as Upgrade);
-    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button.remove");
-    if (!b || !isRemovePress(e)) return;
-    onRemoveServer(Number(b.dataset.rack), Number(b.dataset.server));
+    if (buy && isRemovePress(e)) onBuy(buy.dataset.buy as Upgrade);
   };
   let last = "";
   return {
@@ -300,7 +206,7 @@ export function mountLeftPanel(
       const sel = section(t("panel.selected"));
       const target = resolveSelection(room, getSelected());
       if (!target) sel.append(el("p", "dim", t("panel.none")));
-      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack, getServer()) : target.kind === "clim" ? climCard(target.clim) : switchCard(state, room, target.sw)));
+      else sel.append(...(target.kind === "rack" ? rackCard(state, room, target.rack) : target.kind === "clim" ? climCard(target.clim) : switchCard(state, room, target.sw)));
       next.append(sel, investments(state));
       if (next.innerHTML === last) return;
       last = next.innerHTML;
