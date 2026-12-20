@@ -47,25 +47,30 @@ export function mountTopbar(
     return { s, b };
   });
   const clock = el("span", "hi clock");
-  root.append(menu, speeds, clock);
-  const cash = labelled(root, "top.cash");
-  const net = labelled(root, "top.net");
-  const market = labelled(root, "top.market");
-  const marketStat = market.parentElement!;
-  marketStat.dataset.stat = "market";
-  marketStat.classList.add("clickable");
-  marketStat.setAttribute("role", "button");
-  marketStat.tabIndex = 0;
-  marketStat.addEventListener("click", onMarket);
-  marketStat.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onMarket(); } });
-  const power = labelled(root, "top.power");
+  // the stats give way on a narrow screen; the market button never does
+  const stats = el("div", "top-stats");
+  root.append(menu, speeds, clock, stats);
+  const cash = labelled(stats, "top.cash");
+  const net = labelled(stats, "top.net");
+  const power = labelled(stats, "top.power");
   const gauge = el("span", "gauge");
   const gaugeFill = el("i");
   gauge.append(gaugeFill);
   power.parentElement!.append(gauge);
   power.parentElement!.dataset.stat = "power";
-  const air = labelled(root, "top.air");
-  const rep = labelled(root, "top.reputation");
+  const air = labelled(stats, "top.air");
+  const rep = labelled(stats, "top.reputation");
+  // the market, pinned top right: an icon so it is seen, what mining earns
+  const marketStat = el("button", "market-btn");
+  marketStat.type = "button";
+  marketStat.dataset.stat = "market";
+  const marketIcon = el("span", "market-icon");
+  marketIcon.innerHTML = ICONS.market;
+  const marketText = el("span", "market-label", t("top.marketBtn"));
+  const market = el("span", "market-earn");
+  marketStat.append(marketIcon, marketText, market);
+  marketStat.addEventListener("click", onMarket);
+  root.append(marketStat);
 
   return {
     update(speed: number) {
@@ -90,8 +95,8 @@ export function mountTopbar(
       rep.textContent = fmtPct(s.reputation);
       // what the room mines; a click opens the market
       const mining = computePerHour(s);
-      market.textContent = mining > 0 ? `+${fmtEurRate(mining)} ↗` : `${t("action.market")} ↗`;
-      market.className = mining > 0 ? "cold" : "dim";
+      market.textContent = mining > 0 ? `+${fmtEurRate(mining)}` : "";
+      marketStat.classList.toggle("earning", mining > 0);
       marketStat.title = t("top.marketHelp", { earned: fmtEur(s.stats.computeEarned) });
     },
   };

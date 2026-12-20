@@ -361,7 +361,6 @@ export const en: Record<Key, string> = {
   "help.marketLow.title": "the price is crashing",
   "help.marketLow.text": "the coin one of your racks mines has crashed: it earns little and still costs its electricity. open the [hi|market] (top, mining): move the rack to another coin, or [hi|stop mining] to give its servers back to clients. the game is paused.",
   "action.market": "market",
-  "top.market": "mining",
   "top.marketHelp": "click to open the crypto market. {earned} earned from mining.",
   "market.title": "crypto market",
   "market.sub": "prices move every game minute",
@@ -427,4 +426,5 @@ export const en: Record<Key, string> = {
   "rack.tabServer": "server",
   "rack.tabRack": "rack",
   "rack.pickServer": "click a server in the rack, on the left, to see its options.",
+  "top.marketBtn": "crypto market",
 };

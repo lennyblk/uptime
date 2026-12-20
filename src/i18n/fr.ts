@@ -359,7 +359,6 @@ export const fr = {
   "help.marketLow.title": "le cours s'effondre",
   "help.marketLow.text": "la crypto d'une de tes baies a chuté : elle rapporte peu et coûte toujours son électricité. ouvre le [hi|marché] (en haut, minage) : passe la baie sur une autre crypto, ou [hi|arrête le minage] pour rendre ses serveurs aux clients. le jeu est en pause.",
   "action.market": "marché",
-  "top.market": "minage",
   "top.marketHelp": "clique pour ouvrir le marché des cryptos. {earned} gagnés en minant.",
   "market.title": "marché des cryptos",
   "market.sub": "les prix bougent à chaque minute de jeu",
@@ -425,6 +424,7 @@ export const fr = {
   "rack.tabServer": "serveur",
   "rack.tabRack": "baie",
   "rack.pickServer": "clique un serveur dans la baie, à gauche, pour voir ses options.",
+  "top.marketBtn": "marché crypto",
 } as const;
 
 export type Key = keyof typeof fr;
