@@ -104,10 +104,12 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
   const sold = rack.servers.flatMap((s) => (s.contractId === null ? [] : [clients.get(s.contractId)]));
   // a mining rack wears a gold frame
   if (rack.compute && state !== "selected" && !hot) {
+    ctx.globalAlpha = 0.55;
     ctx.strokeStyle = P.gold;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1;
     roundRect(ctx, x, y, w, h, 6 * cam.zoom);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   if (sold.length > 0 && sold.every((c) => c?.grouped) && state !== "selected" && !hot) {
     ctx.save();
@@ -158,14 +160,14 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
       ctx.beginPath();
       ctx.rect(sx + 2, top, sw - 4, bh);
       ctx.clip();
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.1;
       ctx.fillStyle = P.gold;
       ctx.fillRect(sx + 2, top, sw - 4, bh);
-      ctx.globalAlpha = 0.35;
-      const step = Math.max(6, 8 * cam.zoom);
+      ctx.globalAlpha = 0.14;
+      const step = Math.max(8, 11 * cam.zoom);
       const run = ((performance.now() / 40) % step);
       ctx.strokeStyle = P.gold;
-      ctx.lineWidth = Math.max(1, step / 4);
+      ctx.lineWidth = Math.max(1, step / 5);
       ctx.beginPath();
       for (let k = -bh - step; k < sw + bh; k += step) {
         ctx.moveTo(sx + k + run, top + bh);
@@ -173,9 +175,11 @@ function drawRack(ctx: CanvasRenderingContext2D, room: Room, rack: Rack, cam: Ca
       }
       ctx.stroke();
       ctx.restore();
+      ctx.globalAlpha = 0.6;
       ctx.strokeStyle = P.gold;
       ctx.lineWidth = 1;
       ctx.strokeRect(sx + 2.5, top + 0.5, sw - 5, Math.max(0, bh - 1));
+      ctx.globalAlpha = 1;
       ctx.fillStyle = color; // its kind, on the edge
       ctx.fillRect(sx + 2, top, Math.max(2, sw * 0.05), bh);
     } else if (client !== undefined) {

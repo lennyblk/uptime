@@ -9,7 +9,7 @@ export const PALETTE = {
   cold: "#6fb5a8",
   heat: "#d9a648",
   alert: "#e0574f",
-  gold: "#e6cf6a", // mining: yellow, kept apart from the amber of heat
+  gold: "#c9bd8f", // mining: a soft sand, kept apart from the amber of heat
   // server kinds, so a rack reads at a glance
   web: "#6f9fe0",
   storage: "#a397e8",
