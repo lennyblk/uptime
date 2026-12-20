@@ -5,21 +5,25 @@ A management game: you run a small hosting company. Build your server room, sign
 **[▶ Play in the browser](https://lennyblk.github.io/uptime/)**
 
 <p align="center">
-  <img src="docs/preview.gif" width="720" alt="Provider Manager gameplay">
+  <img src="docs/preview.gif" width="720" alt="Uptime gameplay">
 </p>
 
 ## In the game
 
 - **Server room**: racks, web, storage and compute servers, cooling, power. Too many kW or too much heat costs you.
-- **Contracts**: offers to accept, refuse or haggle. A contract kept in one rack pays more.
+- **Shop**: build servers part by part (processor, memory, disks, power supply), and refit the ones already in place.
+- **Contracts**: offers to accept, refuse or haggle. Four client sizes, from small shops to multinationals, open as you grow.
+- **Crypto mining**: spare racks mine on a live market with candlestick charts. It never pays as much as a client.
+- **AI platforms**: launch your own AIs (text, images, compute, voice), train them on your racks and sell subscriptions.
+- **Team**: technicians, support, buyers, assemblers, marketing and web developers, each with skills, fatigue and levels.
 - **Network**: a cable per rack, switches, bandwidth and latency; place and order your servers with care.
 - **Breakdowns**: clients write to you; find the machine, then restart it or replace the part.
 - **Events**: heatwave, power cut, DDoS attack (stopped by firewalls), traffic spike.
-- **Investments**: monitoring, auto restart, technicians, auto support, UPS, anti-DDoS.
-- **Goals**: 13 milestones with rewards.
+- **Investments**: monitoring, auto restart, auto support, UPS, anti-DDoS.
+- **Goals**: milestones with rewards.
 - **Game over**: cash below zero, or reputation down to 10%.
 
-English and French, a tutorial on the first game, saved to a file on your computer.
+English and French, a tutorial on the first game, saved in the browser or to a file on your computer.
 
 ## Run it locally
 
