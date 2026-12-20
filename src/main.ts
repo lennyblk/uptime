@@ -86,6 +86,7 @@ let started = false; // a game has been started or loaded
 let fileText = ""; // the game as last written to a file
 let fileAt: number | null = null;
 let menuError: "load" | "save" | null = null;
+let justSaved = false; // the menu confirms a save the player asked for
 let confirming: "new" | "load" | null = null; // waiting for the second click
 const AUTOSAVE_MS = 5 * 60_000;
 
@@ -425,6 +426,7 @@ function renderMenu(): void {
         fileAt,
         minute: state.minute,
         error: menuError,
+        justSaved,
         confirming,
       }
       : null,
@@ -456,9 +458,14 @@ async function save(): Promise<boolean> {
 
 async function saveToFile(): Promise<void> {
   menuError = null;
-  if (!filesSupported()) menuError = (await save()) ? null : "save";
-  else if (fileName() || (await chooseSaveFile())) menuError = (await save()) ? null : "save";
+  justSaved = false;
+  if (filesSupported() && !fileName() && !(await chooseSaveFile())) return renderMenu();
+  const ok = await save();
+  menuError = ok ? null : "save";
+  justSaved = ok;
   renderMenu();
+  // the confirmation fades after a while
+  setTimeout(() => { justSaved = false; if (menuOpen) renderMenu(); }, 4000);
 }
 
 // A copy in a file, where the browser keeps the game itself.

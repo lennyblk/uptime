@@ -425,9 +425,11 @@ export const en: Record<Key, string> = {
   "rack.tabRack": "rack",
   "rack.pickServer": "click a server in the rack, on the left, to see its options.",
   "top.marketBtn": "crypto market",
-  "menu.saveBrowser": "save",
+  "menu.saveBrowser": "save in the browser",
   "menu.export": "export a file (.json)",
   "menu.continue": "continue the game",
   "menu.inBrowser": "in this browser",
   "menu.autoBrowser": "your game is kept in this browser: \"save\" updates it without making a file, and it happens by itself every 5 minutes. \"export\" makes a copy.",
+  "menu.savedFile": "game saved to the file",
+  "menu.savedBrowser": "game saved in this browser (your .json file is not changed: use \"export\" to make a new one)",
 };

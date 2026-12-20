@@ -11,6 +11,7 @@ export interface MenuView {
   fileAt: number | null; // game minute last written to a file
   minute: number;
   error: "load" | "save" | null;
+  justSaved: boolean;
   confirming: "new" | "load" | null; // that button now means "abandon and go on"
   stored: boolean; // a game kept in this browser can be resumed
 }
@@ -62,6 +63,7 @@ export function showMenu(view: MenuView | null, on: MenuActions): void {
   if (view.fileAt !== null) {
     box.append(el("p", "dim", `${view.file ?? t("menu.inBrowser")} · ${t("menu.savedAt")} ${fmtClock(view.fileAt)}`));
   }
+  if (view.justSaved) box.append(el("p", "cold saved-ok", `✓ ${t(view.files ? "menu.savedFile" : "menu.savedBrowser")}`));
   if (view.error) box.append(el("p", "alert", t(`menu.error.${view.error}`)));
 
   const langs = el("div", "langs");

@@ -423,11 +423,13 @@ export const fr = {
   "rack.tabRack": "baie",
   "rack.pickServer": "clique un serveur dans la baie, à gauche, pour voir ses options.",
   "top.marketBtn": "marché crypto",
-  "menu.saveBrowser": "enregistrer",
+  "menu.saveBrowser": "enregistrer dans le navigateur",
   "menu.export": "exporter un fichier (.json)",
   "menu.continue": "continuer la partie",
   "menu.inBrowser": "dans ce navigateur",
   "menu.autoBrowser": "ta partie est gardée dans ce navigateur : « enregistrer » la met à jour sans créer de fichier, et c'est automatique toutes les 5 minutes. « exporter » sert à en faire une copie.",
+  "menu.savedFile": "partie enregistrée dans le fichier",
+  "menu.savedBrowser": "partie enregistrée dans ce navigateur (ton fichier .json n'est pas modifié : utilise « exporter » pour en refaire un)",
 } as const;
 
 export type Key = keyof typeof fr;
