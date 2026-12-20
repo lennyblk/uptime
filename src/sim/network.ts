@@ -71,6 +71,18 @@ export function latencyMs(room: Room, rack: Rack, serverId: number): number {
   return length * NET.msPerDot + (sw ? NET.msPerHop : 0) + above * NET.msPerU;
 }
 
+// Moves a server to another place in its rack (index 0 is the bottom). Order
+// is latency: the cable comes in at the top.
+export function reorderServer(rack: Rack, serverId: number, index: number): boolean {
+  const i = rack.servers.findIndex((s) => s.id === serverId);
+  if (i < 0) return false;
+  const to = Math.max(0, Math.min(rack.servers.length - 1, index));
+  if (to === i) return false;
+  const [server] = rack.servers.splice(i, 1);
+  rack.servers.splice(to, 0, server!);
+  return true;
+}
+
 // Swaps a server with its neighbour: by 1 is up, -1 is down.
 export function moveInRack(rack: Rack, serverId: number, by: 1 | -1): boolean {
   const i = rack.servers.findIndex((s) => s.id === serverId);

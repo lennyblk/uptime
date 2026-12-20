@@ -114,3 +114,16 @@ test("an attack floods the target's cables, unless a firewall stands on each", (
   expect(silencedSince(s, target)).toBeNull();
   expect(isSlow(s, room, rack)).toBe(false);
 });
+
+test("a server can be dropped anywhere in its rack, order kept for the others", async () => {
+  const { reorderServer } = await import("../../src/sim/network");
+  const rack = { id: 1, no: 1, x: 0, y: 0, hot: false, servers: [1, 2, 3, 4].map((id) => ({ id, kind: "web" as const, contractId: null })) };
+  expect(reorderServer(rack, 1, 3)).toBe(true);
+  expect(rack.servers.map((s) => s.id)).toEqual([2, 3, 4, 1]);
+  expect(reorderServer(rack, 4, 0)).toBe(true);
+  expect(rack.servers.map((s) => s.id)).toEqual([4, 2, 3, 1]);
+  expect(reorderServer(rack, 4, 0)).toBe(false);
+  expect(reorderServer(rack, 99, 0)).toBe(false);
+  expect(reorderServer(rack, 2, 99)).toBe(true);
+  expect(rack.servers.map((s) => s.id)).toEqual([4, 3, 1, 2]);
+});

@@ -6,7 +6,7 @@ import { drawEquipment, drawGhost, drawServerPreview, serverAt, type Clients } f
 import { PALETTE } from "./render/palette";
 import { buildLinks, drawCableHint, drawLinks, Requests } from "./render/links";
 import { drawFixtureGhost, drawFixtures, drawHeatwave, drawRoom, drawZone } from "./render/room";
-import { buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable, fixtureAt, placedId, } from "./sim/actions";
+import { addServer, buyGridUpgrade, checkMove, checkMoveGroup, movableAt, movableRect, movablesIn, moveGroup, moveItem, objectAt, removeServer, type Movable, fixtureAt, placedId, } from "./sim/actions";
 import { rackU, usedKw } from "./sim/power";
 import { RACK, SERVERS } from "./data/equipment";
 import { ensureOffer, refuseOffer, signOffer } from "./sim/contracts";
@@ -16,7 +16,7 @@ import { replyMail } from "./sim/mails";
 import { GOALS } from "./sim/goals";
 import { announce, goalName } from "./ui/goals";
 import { haggle } from "./sim/contracts";
-import { connect, moveInRack, upgradeSwitch } from "./sim/network";
+import { connect, moveInRack, reorderServer, upgradeSwitch } from "./sim/network";
 import { airing, filterAttack, powered, running as eventRunning } from "./sim/events";
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect, type Rect } from "./sim/geometry";
@@ -24,6 +24,7 @@ import { isTidy, serversByContract } from "./sim/contracts";
 import { coinOf, setCompute } from "./sim/compute";
 import type { CoinId } from "./data/compute";
 import { openMarket } from "./ui/market";
+import { inside, openRackWindow, type RackOp } from "./ui/rackwin";
 import { actionsFor, type Action, type ActionSet, switchActions } from "./ui/actions";
 import { showFirstHelp } from "./ui/firsthelp";
 import { deserialize, serialize } from "./sim/save";
@@ -287,8 +288,37 @@ function showMarket(coin?: CoinId): void {
   }, () => { marketWin = null; }, coin);
 }
 
+// The rack window: what the side panel showed, with room to explain it.
+let rackWin: ReturnType<typeof openRackWindow> | null = null;
+function showRack(rackId: number, serverId: number | null): void {
+  rackWin?.close();
+  rackWin = openRackWindow(() => state, () => room, rackId, serverId, rackOp, () => { rackWin = null; });
+}
+function rackOp(rackId: number, o: RackOp): void {
+  const rack = room.racks.find((r) => r.id === rackId);
+  if (!rack) return;
+  let refused = null;
+  if (o.kind === "add") {
+    const out = addServer(state, room, ...inside(rack), o.server);
+    if (!out.ok) refused = out.reason;
+  } else if (o.kind === "reorder") reorderServer(rack, o.serverId, o.index);
+  else if (o.kind === "moveTo") {
+    const to = room.racks.find((r) => r.id === o.to);
+    if (to) refused = moveServer(state, rack, o.serverId, to);
+  } else if (o.kind === "reboot" || o.kind === "replace") refused = repairServer(state, rack, o.serverId);
+  else if (o.kind === "remove") removeServer(state, rack, o.serverId);
+  else if (o.kind === "plug") refused = connect(room, rack, o.target < 0 ? null : o.target);
+  else if (o.kind === "mine") setCompute(state, rack, o.coin !== null, o.coin ?? undefined);
+  else if (o.kind === "watchdog") refused = buyWatchdog(state, rack);
+  else if (o.kind === "firewall") refused = buyFirewall(state, rack);
+  else if (o.kind === "market") showMarket(rack.compute ? coinOf(rack) : undefined);
+  if (refused) pushLog(state, refused);
+  refresh();
+}
+
 function refresh(): void {
   marketWin?.update();
+  rackWin?.update();
   topbar.update(speed);
   toolbar.update(tool, actionSet());
   left.update();
@@ -593,6 +623,7 @@ canvas.addEventListener("mousedown", (e) => {
   if (out.type === "select") {
     selectedId = out.target ? (placedId(out.target)) : null;
     pickServer(out.target?.kind === "rack" ? serverAt(cam, out.target.rack, e.offsetY) : null);
+    if (out.target?.kind === "rack") showRack(out.target.rack.id, selectedServer);
   } else if (out.type === "demolished" && selectedId !== null && !room.racks.some((r) => r.id === selectedId) && !room.clims.some((c) => c.id === selectedId)) {
     selectedId = null;
   }
@@ -644,8 +675,10 @@ canvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 window.addEventListener("keydown", (e) => {
   if (menuOpen) return;
-  const shortcut: Record<string, Tool> = { Escape: { kind: "select" }, KeyS: { kind: "select" }, KeyC: { kind: "move" }, KeyX: { kind: "demolish" }, KeyV: { kind: "cable" } };
-  const next = shortcut[e.code];
+  // tools left to right on the letters printed a z e r (whatever the layout);
+  // a window over the game keeps them, space still pauses
+  const shortcut: Record<string, Tool> = { escape: { kind: "select" }, a: { kind: "select" }, z: { kind: "move" }, e: { kind: "cable" }, r: { kind: "demolish" } };
+  const next = rackWin || marketWin ? undefined : shortcut[e.key.toLowerCase()];
   if (next && !e.metaKey && !e.ctrlKey && !e.altKey) {
     tool = next;
     carrying = false;
