@@ -490,4 +490,13 @@ export const en: Record<Key, string> = {
   "team.count": "{n} people",
   "upg.title": "investments",
   "upg.see": "see",
+  "upg.watchdogHelpShort": "hung servers in a rack reboot on their own, without a mail.",
+  "upg.watchdogWhere": "installed rack by rack, in the rack's window.",
+  "upg.sub": "what runs without you, and what is left to unlock.",
+  "upg.price": "price",
+  "upg.contracted": "{have} / {need} servers under contract",
+  "upg.locked2": "locked",
+  "upg.groupOwned": "running",
+  "upg.groupOpen": "available",
+  "upg.groupLocked": "to unlock",
 };

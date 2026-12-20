@@ -488,6 +488,15 @@ export const fr = {
   "team.count": "{n} pers.",
   "upg.title": "investissements",
   "upg.see": "voir",
+  "upg.watchdogHelpShort": "les serveurs gelés d'une baie redémarrent seuls, sans mail.",
+  "upg.watchdogWhere": "s'installe baie par baie, dans la fenêtre de la baie.",
+  "upg.sub": "ce qui tourne sans toi, et ce qu'il te reste à débloquer.",
+  "upg.price": "prix",
+  "upg.contracted": "{have} / {need} serveurs sous contrat",
+  "upg.locked2": "verrouillé",
+  "upg.groupOwned": "en place",
+  "upg.groupOpen": "disponibles",
+  "upg.groupLocked": "à débloquer",
 } as const;
 
 export type Key = keyof typeof fr;
