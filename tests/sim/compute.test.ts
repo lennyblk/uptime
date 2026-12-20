@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { COMPUTE } from "../../src/data/compute";
+import { COIN_IDS, COINS, COMPUTE } from "../../src/data/compute";
 import { CONTRACTS } from "../../src/data/contracts";
 import { NET } from "../../src/data/network";
-import { computePerHour, rackComputePerHour, setCompute, stepCompute, stepMarket } from "../../src/sim/compute";
+import { bestCoin, computeEstimate, computePerHour, rackComputePerHour, setCompute, stepCompute } from "../../src/sim/compute";
+import { createMarket, groupCandles, stepMarket } from "../../src/sim/market";
 import { hasSpare, netPerHour, offerEstimate, signOffer, stepContracts } from "../../src/sim/contracts";
 import { stepFaults } from "../../src/sim/faults";
 import { rackGbps } from "../../src/sim/network";
@@ -16,67 +17,119 @@ function rack(s: GameState, kinds: ServerKind[], compute = true): Rack {
   return r;
 }
 
-test("mining never pays more than 80 % of what a client pays", () => {
-  for (const kind of ["web", "storage", "gpu"] as const) {
-    expect(COMPUTE.yieldPerHour[kind] * COMPUTE.market.max).toBeLessThanOrEqual(CONTRACTS.perServerHour[kind] * 0.8 + 1e-9);
+test("no coin ever pays a server more than 80 % of what a client pays", () => {
+  for (const id of COIN_IDS) {
+    for (const kind of ["web", "storage", "gpu"] as const) {
+      expect(COINS[id].yieldPerHour[kind] * COINS[id].max, `${id} ${kind}`).toBeLessThanOrEqual(CONTRACTS.perServerHour[kind] * 0.8 + 1e-9);
+    }
   }
 });
 
-test("the market wanders, pulled back to normal, within its bounds, the same for the same seed", () => {
-  const a = createGameState(4), b = createGameState(4);
-  let lo = 1, hi = 1;
-  for (let i = 0; i < 20000; i++) {
-    stepMarket(a);
-    stepMarket(b);
-    lo = Math.min(lo, a.market.price);
-    hi = Math.max(hi, a.market.price);
+test("a new game starts with a week of hourly candles for every coin", () => {
+  const s = createGameState(5);
+  for (const id of COIN_IDS) {
+    expect(s.market.coins[id].candles).toHaveLength(COMPUTE.seedHours);
+    for (const c of s.market.coins[id].candles) {
+      expect(c.h).toBeGreaterThanOrEqual(Math.max(c.o, c.c));
+      expect(c.l).toBeLessThanOrEqual(Math.min(c.o, c.c));
+    }
   }
-  expect(lo).toBeGreaterThanOrEqual(COMPUTE.market.min);
-  expect(hi).toBeLessThanOrEqual(COMPUTE.market.max);
-  expect(hi - lo).toBeGreaterThan(0.2); // it does move
-  expect(b.market).toEqual(a.market);
+  expect(createGameState(5).market).toEqual(s.market);
 });
 
-test("a mining rack's free servers earn by the price; others, unplugged or broken ones do not", () => {
+test("prices wander within each coin's bounds, keep two weeks of candles, and never touch the game's own random numbers", () => {
+  const m = createMarket(4);
+  const lo: Record<string, number> = {}, hi: Record<string, number> = {};
+  for (let minute = 1; minute <= 30 * 1440; minute++) {
+    stepMarket(m, minute);
+    for (const id of COIN_IDS) {
+      lo[id] = Math.min(lo[id] ?? 9, m.coins[id].price);
+      hi[id] = Math.max(hi[id] ?? 0, m.coins[id].price);
+    }
+  }
+  for (const id of COIN_IDS) {
+    expect(lo[id]).toBeGreaterThanOrEqual(COINS[id].min);
+    expect(hi[id]).toBeLessThanOrEqual(COINS[id].max);
+    expect(hi[id]! - lo[id]!).toBeGreaterThan(0.15);
+    expect(m.coins[id].candles).toHaveLength(COMPUTE.historyHours);
+  }
+  // the wild coin moves more than the steady one
+  expect(hi.nbx! - lo.nbx!).toBeGreaterThan(hi.vlt! - lo.vlt!);
+  const s = createGameState(8);
+  const rng = s.rng;
+  for (let i = 0; i < 100; i++) { s.minute++; stepCompute(s); }
+  expect(s.rng).toBe(rng);
+});
+
+test("candles group into 4 h and daily ones, the newest group being the open one", () => {
+  const hourly = Array.from({ length: 10 }, (_, i) => ({ o: i, h: i + 0.5, l: i - 0.5, c: i + 0.2 }));
+  const four = groupCandles(hourly, 4);
+  expect(four).toHaveLength(3);
+  expect(four[0]).toEqual({ o: 0, h: 1.5, l: -0.5, c: 1.2 }); // the first two hours
+  expect(four[2]).toEqual({ o: 6, h: 9.5, l: 5.5, c: 9.2 });
+  expect(groupCandles(hourly, 1)).toEqual(hourly);
+});
+
+test("a mining rack's free servers earn by its coin's price; others, unplugged or broken ones do not", () => {
   const s = createGameState();
   const r = rack(s, ["web", "web", "storage"]);
-  s.market.price = 1.2;
-  const full = (2 * COMPUTE.yieldPerHour.web + COMPUTE.yieldPerHour.storage) * 1.2;
+  r.coin = "vlt";
+  s.market.coins.vlt.price = 1.2;
+  const y = COINS.vlt.yieldPerHour;
+  const full = (2 * y.web + y.storage) * 1.2;
   expect(rackComputePerHour(s, r)).toBeCloseTo(full, 9);
   r.servers[0]!.fault = { kind: "freeze", since: 0, until: null };
-  expect(rackComputePerHour(s, r)).toBeCloseTo(full - COMPUTE.yieldPerHour.web * 1.2, 9);
+  expect(rackComputePerHour(s, r)).toBeCloseTo(full - y.web * 1.2, 9);
   r.servers[0]!.contractId = 999;
   delete r.servers[0]!.fault;
-  expect(rackComputePerHour(s, r)).toBeCloseTo(full - COMPUTE.yieldPerHour.web * 1.2, 9); // a client's server is not mining
+  expect(rackComputePerHour(s, r)).toBeCloseTo(full - y.web * 1.2, 9); // a client's server is not mining
   r.link = null;
   expect(rackComputePerHour(s, r)).toBe(0);
   r.link = 0;
-  setCompute(r, false);
+  setCompute(s, r, false);
   expect(rackComputePerHour(s, r)).toBe(0);
+});
+
+test("a rack starts mining the coin that pays it most, unless told which", () => {
+  const s = createGameState();
+  for (const id of COIN_IDS) s.market.coins[id].price = 1;
+  const gpus = rack(s, ["gpu"], false);
+  const disks = rack(s, ["storage", "storage"], false);
+  const webs = rack(s, ["web", "web"], false);
+  expect(bestCoin(s, gpus)).toBe("nbx");
+  expect(bestCoin(s, disks)).toBe("frt");
+  expect(bestCoin(s, webs)).toBe("vlt");
+  setCompute(s, gpus, true);
+  expect(gpus.coin).toBe("nbx");
+  setCompute(s, webs, true, "frt");
+  expect(webs.coin).toBe("frt");
+  expect(computeEstimate(s, disks, "frt")).toBeCloseTo(2 * COINS.frt.yieldPerHour.storage, 9);
 });
 
 test("heat and a full cable cut mining as they cut a client's pay", () => {
   const s = createGameState();
   const r = rack(s, ["gpu"]);
-  s.market.price = 1;
+  r.coin = "nbx";
+  s.market.coins.nbx.price = 1;
   r.hot = true;
-  expect(rackComputePerHour(s, r)).toBeCloseTo(COMPUTE.yieldPerHour.gpu * CONTRACTS.throttledRatio, 9);
+  expect(rackComputePerHour(s, r)).toBeCloseTo(COINS.nbx.yieldPerHour.gpu * CONTRACTS.throttledRatio, 9);
   r.hot = false;
   r.slow = true;
-  expect(rackComputePerHour(s, r)).toBeCloseTo(COMPUTE.yieldPerHour.gpu * NET.slowEarns, 9);
+  expect(rackComputePerHour(s, r)).toBeCloseTo(COINS.nbx.yieldPerHour.gpu * NET.slowEarns, 9);
 });
 
 test("mining is paid every minute, counted for the goal and in the hourly figure", () => {
   const s = createGameState();
-  rack(s, ["gpu"]);
+  const r = rack(s, ["gpu"]);
+  r.coin = "nbx";
   const before = s.cash;
-  const perHour = netPerHour(s);
+  const withMining = netPerHour(s);
   stepCompute(s);
-  const earned = (COMPUTE.yieldPerHour.gpu * s.market.price) / 60;
+  const earned = (COINS.nbx.yieldPerHour.gpu * s.market.coins.nbx.price) / 60;
   expect(s.cash - before).toBeCloseTo(earned, 9);
   expect(s.stats.computeEarned).toBeCloseTo(earned, 9);
-  expect(computePerHour(s)).toBeGreaterThan(0);
-  expect(netPerHour(s) - perHour).toBeCloseTo(computePerHour(s) - COMPUTE.yieldPerHour.gpu, 6); // only the price moved
+  setCompute(s, r, false);
+  expect(withMining - netPerHour(s)).toBeGreaterThan(0);
 });
 
 test("contracts never take a mining rack's servers, nor count them as free or as spares", () => {
@@ -87,7 +140,7 @@ test("contracts never take a mining rack's servers, nor count them as free or as
   expect(hasSpare(s, "web")).toBe(false);
   signOffer(s, s.offers[0]!.id);
   expect(miner.servers.every((x) => x.contractId === null)).toBe(true);
-  setCompute(miner, false);
+  setCompute(s, miner, false);
   s.minute++;
   stepContracts(s);
   expect(miner.servers.filter((x) => x.contractId !== null)).toHaveLength(2);
@@ -97,7 +150,7 @@ test("mining servers load their rack's cable", () => {
   const s = createGameState();
   const r = rack(s, ["web", "storage"]);
   expect(rackGbps(r)).toBeCloseTo(NET.gbps.web + NET.gbps.storage, 9);
-  setCompute(r, false);
+  setCompute(s, r, false);
   expect(rackGbps(r)).toBe(0);
 });
 

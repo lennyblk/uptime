@@ -125,10 +125,13 @@ html, body {
 button:focus { outline: none; }
 button:focus-visible { outline: 1px solid var(--cold); outline-offset: 1px; }
 
-#bottom { display: flex; flex-wrap: wrap; align-items: stretch; align-content: flex-start; row-gap: 8px; padding: 4px 0; overflow-x: hidden; overflow-y: auto; }
+#bottom { display: flex; align-items: stretch; padding: 4px 0; overflow: hidden; }
+#bottom .tools { flex: none; }
+#bottom .rail { display: flex; align-items: stretch; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+#bottom .rail > .group { flex: none; }
 #bottom .group { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 8px; border-right: 1px solid var(--line); }
 #bottom .tools { flex-direction: row; align-items: center; gap: 4px; }
-#bottom .items { display: flex; flex-wrap: wrap; gap: 4px; }
+#bottom .items { display: flex; flex-wrap: nowrap; gap: 4px; }
 #bottom.compact { padding: 4px 0; }
 #bottom.compact .title, #bottom.compact .text { display: none; }
 #bottom.compact button { height: 36px; padding: 0 8px; }
@@ -311,3 +314,50 @@ h2 { margin: 0 0 8px; font: inherit; }
 .plugs { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
 .guidebox button, .plugs button { font: inherit; color: var(--txt); background: transparent; border: 1px solid var(--line); border-radius: var(--r2); padding: 8px 12px; cursor: pointer; }
 .plugs button:disabled { opacity: 0.4; cursor: default; }
+
+/* windows over the game */
+.modal-back { position: fixed; inset: 0; z-index: 18; display: grid; place-items: center; background: rgba(16, 18, 15, 0.72); }
+.modal { width: min(920px, 94vw); max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r3); }
+.modal-head { display: flex; align-items: baseline; gap: 12px; }
+.modal-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.modal-close { margin-left: auto; width: 28px; height: 28px; font: inherit; font-size: 16px; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r1); cursor: pointer; }
+.modal-close:hover { color: var(--hi); border-color: var(--dim); }
+.modal button { font: inherit; }
+.modal h3 { margin: 0 0 8px; font-size: 12px; font-weight: 400; }
+.modal-foot { padding-top: 12px; border-top: 1px solid var(--line); }
+#top .stat.clickable { cursor: pointer; padding: 2px 6px; margin: 0 -6px; border-radius: var(--r1); }
+#top .stat.clickable:hover, #top .stat.clickable:focus-visible { background: var(--line); outline: none; }
+
+.market .coins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.market .coin { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 2px 8px; padding: 10px 12px; text-align: left; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r2, 8px); cursor: pointer; }
+.market .coin:hover { border-color: var(--dim); }
+.market .coin.on { border-color: var(--cold); }
+.market .coin .price { grid-column: 1; }
+.market .coin .change { grid-column: 1; }
+.market .coin .spark { grid-column: 2; grid-row: 1 / span 3; width: 88px; height: 36px; align-self: center; }
+.market .chartbox { display: flex; flex-direction: column; gap: 6px; }
+.market .chart-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.market .big { font-size: 14px; }
+.market .frames { margin-left: auto; display: flex; gap: 4px; }
+.market .frames button, .market .pick button, .market .stop { height: 26px; padding: 0 10px; color: var(--txt); background: none; border: 1px solid var(--line2); border-radius: var(--r1); cursor: pointer; }
+.market .frames button:hover, .market .pick button:hover, .market .stop:hover:enabled { border-color: var(--dim); color: var(--hi); }
+.market .frames button.on, .market .pick button.on { border-color: var(--cold); color: var(--cold); }
+.market .stop:disabled { color: var(--dim); opacity: 0.6; cursor: default; }
+.market .readout { min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.market canvas.candles { width: 100%; height: 280px; display: block; cursor: crosshair; }
+.market .about { margin: 0; }
+.market-lower { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 24px; }
+.market table { width: 100%; border-collapse: collapse; }
+.market th { text-align: left; font-weight: 400; color: var(--dim); padding: 2px 8px 6px 0; }
+.market td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); }
+.market td.web { color: var(--web, #6f9fe0); }
+.market td.storage { color: var(--storage, #a397e8); }
+.market td.gpu { color: var(--gpu, #d987b4); }
+.market .earn p { margin: 8px 0 0; }
+.market .rack-list { display: flex; flex-direction: column; gap: 6px; }
+.market .rack-line { display: grid; grid-template-columns: 1fr auto 90px auto; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r1); }
+.market .rack-line.on { border-color: var(--line2); }
+.market .pick { display: flex; gap: 4px; }
+.market .rack-earn { text-align: right; }
+@media (max-width: 760px) { .market-lower { grid-template-columns: 1fr; } .market .coins { grid-template-columns: 1fr; } }
+.market .stop.start:enabled { border-color: var(--cold); color: var(--cold); }

@@ -1,18 +1,36 @@
 import type { ServerKind } from "./equipment";
 
-// Compute racks: free servers in them work for a market instead of a client.
-// Always worth less than a client (see tests/sim/compute.test.ts).
+// Mining: free servers in a mining rack work for one of three made-up coins.
+// A coin's price is an index around 1 (shown as € via `base`). Whatever the
+// coin and the price, mining pays at most 80 % of what a client would
+// (tests/sim/compute.test.ts).
+export type CoinId = "vlt" | "nbx" | "frt";
+export const COIN_IDS: CoinId[] = ["vlt", "nbx", "frt"];
+
+export interface Coin {
+  name: string;
+  ticker: string;
+  base: number; // € shown at index 1
+  yieldPerHour: Record<ServerKind, number>; // € per server and hour at index 1
+  min: number; // bounds of the index
+  max: number;
+  pull: number; // share of the gap to 1 closed every minute
+  step: number; // largest random move in a minute
+}
+
+export const COINS: Record<CoinId, Coin> = {
+  // steady, made for plain web servers
+  vlt: { name: "Voltcoin", ticker: "VLT", base: 12.4, yieldPerHour: { web: 12, storage: 9, gpu: 40 }, min: 0.6, max: 1.4, pull: 0.004, step: 0.012 },
+  // wild, made for GPUs
+  nbx: { name: "Nebula", ticker: "NBX", base: 318, yieldPerHour: { web: 4, storage: 2, gpu: 53 }, min: 0.3, max: 1.8, pull: 0.005, step: 0.035 },
+  // proof of space: storage servers shine
+  frt: { name: "Ferrite", ticker: "FRT", base: 2.15, yieldPerHour: { web: 6, storage: 16, gpu: 20 }, min: 0.5, max: 1.5, pull: 0.003, step: 0.02 },
+};
+
 export const COMPUTE = {
-  // € per server and per hour at a market price of 1
-  yieldPerHour: { web: 11, storage: 8, gpu: 60 } as Record<ServerKind, number>,
-  faultFactor: 0.5, // breaks down this much as often as a server under contract
-  market: {
-    start: 1,
-    min: 0.4,
-    max: 1.6,
-    pull: 0.004, // share of the gap to 1 closed every minute
-    step: 0.025, // largest random move in a minute
-    trendKeep: 0.97, // how slowly the shown trend forgets older moves
-  },
-  lowPrice: 0.6, // below this the market is worth a word to the player
+  faultFactor: 0.5, // a mining server breaks down this much as often as one under contract
+  trendKeep: 0.97, // how slowly the shown trend forgets older moves
+  lowPrice: 0.6, // below this index a coin is worth a word to the player
+  historyHours: 14 * 24, // hourly candles kept
+  seedHours: 7 * 24, // made up before the game starts, so the chart is not empty
 };

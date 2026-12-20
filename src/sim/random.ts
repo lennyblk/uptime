@@ -1,7 +1,6 @@
-import type { GameState } from "./state";
 
 // Seeded random number in [0, 1) (mulberry32); advances the game's seed.
-export function random(state: GameState): number {
+export function random(state: { rng: number }): number {
   state.rng = (state.rng + 0x6d2b79f5) | 0;
   let t = state.rng;
   t = Math.imul(t ^ (t >>> 15), t | 1);

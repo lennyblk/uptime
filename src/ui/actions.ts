@@ -4,13 +4,14 @@ import { NET } from "../data/network";
 import { FAULTS } from "../data/faults";
 import { UPGRADES } from "../data/upgrades";
 import { fmtEur, fmtEurRate, t } from "../i18n";
-import { computeEstimate } from "../sim/compute";
+import { bestCoin, computeEstimate } from "../sim/compute";
+import { COINS } from "../data/compute";
 import { linkOf, portsOf, portsUsed, uplinkCapacity, uplinkGbps } from "../sim/network";
 import type { Clim, GameState, Rack, Room, Server, Switch } from "../sim/state";
 import { soldServers } from "../sim/upgrades";
 
 export interface Action {
-  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall" | "compute" | "upgrade" | `link:${number}`;
+  id: "reboot" | "replace" | "move" | "remove" | "repair" | "cancel" | "watchdog" | "firewall" | "compute" | "market" | "upgrade" | `link:${number}`;
   label: string;
   disabled?: boolean;
 }
@@ -38,8 +39,10 @@ function firewall(rack: Rack | null): Action[] {
 // Switches a rack between serving clients and computing, with what it would earn.
 function compute(state: GameState, rack: Rack | null): Action[] {
   if (!rack) return [];
-  if (rack.compute) return [{ id: "compute", label: t("action.computeOff") }];
-  return [{ id: "compute", label: `${t("action.computeOn")} · ~${fmtEurRate(computeEstimate(state, rack))}` }];
+  const market: Action = { id: "market", label: t("action.market") };
+  if (rack.compute) return [{ id: "compute", label: t("action.computeOff") }, market];
+  const coin = bestCoin(state, rack);
+  return [{ id: "compute", label: `${t("action.computeOn")} ${COINS[coin].ticker} · ~${fmtEurRate(computeEstimate(state, rack, coin))}` }, market];
 }
 
 // One button per other place the rack can be plugged into, with its free ports.

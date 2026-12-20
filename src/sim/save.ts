@@ -1,3 +1,4 @@
+import { createMarket } from "./market";
 import type { GameState, Room } from "./state";
 
 const GAME = "uptime";
@@ -15,7 +16,7 @@ export const MIGRATIONS: Record<number, Migration> = {
   1: ({ rackSeen: _r, faultSeen: _f, ...s }) => ({
     ...s,
     stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, ...s.stats, computeEarned: 0 },
-    market: { price: 1, trend: 0 },
+    market: createMarket(Number.isFinite(s.rng) ? s.rng : 1),
   }),
 };
 

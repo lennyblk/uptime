@@ -67,7 +67,7 @@ test("a save from before mining gets a market and loses the old help flags", () 
   v1.state.rackSeen = true;
   v1.version = 1;
   const back = deserialize(JSON.stringify(v1))!;
-  expect(back.market).toEqual({ price: 1, trend: 0 });
+  expect(back.market.coins.vlt.candles.length).toBeGreaterThan(0);
   expect(back.stats.computeEarned).toBe(0);
   expect("rackSeen" in back).toBe(false);
   expect(JSON.parse(serialize(back))).toEqual(JSON.parse(serialize(s)));

@@ -1,4 +1,5 @@
 import { COMPUTE } from "../data/compute";
+import { coinOf } from "../sim/compute";
 import { UPGRADES } from "../data/upgrades";
 import { computing } from "../sim/compute";
 import { linkOf } from "../sim/network";
@@ -41,7 +42,7 @@ export const TIPS: Tip[] = [
   { id: "compute", accent: "cold", target: "#view", rack: mostIdle, when: (s) => s.contracts.length > 0 && idle(s) >= 2 && !racks(s).some((r) => r.compute) },
   { id: "market", accent: "cold", target: '[data-stat="market"]', when: (s) => racks(s).some((r) => r.compute) },
   { id: "computeFault", accent: "alert", target: "#view", rack: (s) => racks(s).find(brokenMiner), when: (s) => racks(s).some(brokenMiner) },
-  { id: "marketLow", accent: "heat", target: '[data-stat="market"]', when: (s) => s.market.price < COMPUTE.lowPrice && servers(s).some(({ rack, server }) => computing(rack, server)) },
+  { id: "marketLow", accent: "heat", target: '[data-stat="market"]', when: (s) => servers(s).some(({ rack, server }) => computing(rack, server) && s.market.coins[coinOf(rack)].price < COMPUTE.lowPrice) },
 ];
 
 export function nextTip(state: GameState, seen: ReadonlySet<string>): Tip | null {

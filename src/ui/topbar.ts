@@ -1,5 +1,4 @@
 import { CONFIG } from "../data/config";
-import { COMPUTE } from "../data/compute";
 import { fmtClock, fmtEur, fmtEurRate, fmtKw, fmtPct, fmtTemp, t, type Key } from "../i18n";
 import { netPerHour } from "../sim/contracts";
 import { computePerHour } from "../sim/compute";
@@ -30,6 +29,7 @@ export function mountTopbar(
   getState: () => GameState,
   onSpeed: (speed: number) => void,
   onMenu: () => void,
+  onMarket: () => void,
 ): { update(speed: number): void } {
   const menu = el("button", "menubtn", t("top.menu"));
   menu.type = "button";
@@ -51,7 +51,13 @@ export function mountTopbar(
   const cash = labelled(root, "top.cash");
   const net = labelled(root, "top.net");
   const market = labelled(root, "top.market");
-  market.parentElement!.dataset.stat = "market";
+  const marketStat = market.parentElement!;
+  marketStat.dataset.stat = "market";
+  marketStat.classList.add("clickable");
+  marketStat.setAttribute("role", "button");
+  marketStat.tabIndex = 0;
+  marketStat.addEventListener("click", onMarket);
+  marketStat.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onMarket(); } });
   const power = labelled(root, "top.power");
   const gauge = el("span", "gauge");
   const gaugeFill = el("i");
@@ -82,12 +88,11 @@ export function mountTopbar(
       const d = CONFIG.display;
       air.className = a > d.airAlertC ? "alert" : a > d.airWarnC ? "heat" : "hi";
       rep.textContent = fmtPct(s.reputation);
-      // the market: its price as a share of normal, an arrow for where it heads
-      const { price, trend } = s.market;
-      const arrow = trend > 0.0005 ? " ▲" : trend < -0.0005 ? " ▼" : "";
-      market.textContent = `${fmtPct(price * 100)}${arrow}`;
-      market.className = price < COMPUTE.lowPrice ? "alert" : price < 1 ? "heat" : "cold";
-      market.parentElement!.title = t("top.marketHelp", { now: fmtEurRate(computePerHour(s)), earned: fmtEur(s.stats.computeEarned) });
+      // what the room mines; a click opens the market
+      const mining = computePerHour(s);
+      market.textContent = mining > 0 ? `+${fmtEurRate(mining)} ↗` : `${t("action.market")} ↗`;
+      market.className = mining > 0 ? "cold" : "dim";
+      marketStat.title = t("top.marketHelp", { earned: fmtEur(s.stats.computeEarned) });
     },
   };
 }

@@ -38,9 +38,17 @@ export function mountToolbar(
     toolButtons.push({ tool, b });
   }
   root.append(tools);
+  // everything after the tools slides sideways when it does not fit
+  const rail = el("div", "rail");
+  root.append(rail);
+  rail.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || rail.scrollWidth <= rail.clientWidth) return;
+    rail.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
   const context = el("div", "group context");
   context.hidden = true;
-  root.append(context);
+  rail.append(context);
   let shown = "";
 
   for (const cat of CATEGORIES) {
@@ -69,7 +77,7 @@ export function mountToolbar(
       itemButtons.push({ item, b });
     }
     group.append(list);
-    root.append(group);
+    rail.append(group);
   }
 
   return {

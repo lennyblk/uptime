@@ -1,6 +1,8 @@
 import { CONFIG } from "../data/config";
 import type { ServerKind } from "../data/equipment";
+import type { CoinId } from "../data/compute";
 import type { Rect } from "./geometry";
+import { createMarket } from "./market";
 
 // Why an action was refused, in the order the checks run.
 export type Refusal = "outside" | "occupied" | "cash" | "power" | "no-rack" | "rack-full" | "locked" | "no-port";
@@ -33,7 +35,8 @@ export interface Rack {
   link?: number | null; // see sim/network.ts linkOf
   slow?: boolean; // last known "network saturated" state
   firewall?: boolean;
-  compute?: boolean; // its free servers work for the market, never for a contract
+  compute?: boolean; // its free servers mine, never serve a contract
+  coin?: CoinId; // what they mine
 }
 
 export interface Switch {
@@ -162,10 +165,26 @@ export interface GameState {
   nextEventAt: number; // 0: not drawn yet
   goalsDone: string[];
   stats: { goodReplies: number; happyEnds: number; cleanMinutes: number; cutsHeld: number; computeEarned: number }; // for the goals
-  market: { price: number; trend: number }; // what compute pays, and where it is heading
+  market: Market;
   nextContractNo: number;
   rng: number; // seed of the game's random numbers
   lastHour: { revenue: number; penalties: number }; // running € per hour, for display
+}
+
+// One hour of a coin's price: open, high, low, close (as an index around 1).
+export interface Candle { o: number; h: number; l: number; c: number }
+
+export interface CoinState {
+  price: number;
+  trend: number; // smoothed recent move, for the arrow
+  candles: Candle[]; // one per game hour, oldest first, the last one still open
+}
+
+// The coins' prices. They draw from their own random numbers, so the market
+// never changes what the rest of the game draws.
+export interface Market {
+  rng: number;
+  coins: Record<CoinId, CoinState>;
 }
 
 export function createRoom(id: number): Room {
@@ -218,7 +237,7 @@ export function createGameState(seed = 1): GameState {
     nextEventAt: 0,
     goalsDone: [],
     stats: { goodReplies: 0, happyEnds: 0, cleanMinutes: 0, cutsHeld: 0, computeEarned: 0 },
-    market: { price: 1, trend: 0 },
+    market: createMarket(seed),
     nextContractNo: 1,
     rng: seed,
     lastHour: { revenue: 0, penalties: 0 },

@@ -37,7 +37,8 @@ test("a broken miner and a falling price each have their tip", () => {
   r.servers[0]!.fault = { kind: "part", since: 0, until: null };
   expect(nextTip(s, seen)?.id).toBe("computeFault");
   seen.add("computeFault");
-  s.market.price = 0.5;
+  r.coin = "nbx";
+  s.market.coins.nbx.price = 0.5;
   expect(nextTip(s, seen)?.id).toBe("marketLow");
 });
 

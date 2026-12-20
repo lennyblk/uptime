@@ -21,7 +21,9 @@ import { airing, filterAttack, powered, running as eventRunning } from "./sim/ev
 import { buyAntiDdos, buyAutoSupport, buyMonitoring, buyUps, buySpare, buyFirewall, buyWatchdog, fireTech, hireTech } from "./sim/upgrades";
 import { rackRect, type Rect } from "./sim/geometry";
 import { isTidy, serversByContract } from "./sim/contracts";
-import { setCompute } from "./sim/compute";
+import { coinOf, setCompute } from "./sim/compute";
+import type { CoinId } from "./data/compute";
+import { openMarket } from "./ui/market";
 import { actionsFor, type Action, type ActionSet, switchActions } from "./ui/actions";
 import { showFirstHelp } from "./ui/firsthelp";
 import { deserialize, serialize } from "./sim/save";
@@ -208,7 +210,8 @@ function act(id: Action["id"]): void {
   else if (id === "repair") refused = clim && repairClim(state, clim);
   else if (id === "watchdog") refused = rack && buyWatchdog(state, rack);
   else if (id === "firewall") refused = rack && buyFirewall(state, rack);
-  else if (id === "compute") { if (rack) setCompute(rack, !rack.compute); }
+  else if (id === "compute") { if (rack) setCompute(state, rack, !rack.compute); }
+  else if (id === "market") showMarket(rack?.compute ? coinOf(rack) : undefined);
   else if (rack && server) {
     if (id === "reboot" || id === "replace") refused = repairServer(state, rack, server.id);
     else if (id === "move") carrying = true;
@@ -271,7 +274,21 @@ function watchFaults(): void {
   waitingFor = waiting;
 }
 
+// The market window, over the game, which keeps running beneath it.
+let marketWin: ReturnType<typeof openMarket> | null = null;
+function showMarket(coin?: CoinId): void {
+  if (marketWin) return;
+  marketWin = openMarket(() => state, {
+    mine(rackId, c) {
+      const rack = state.site.rooms.flatMap((r) => r.racks).find((r) => r.id === rackId);
+      if (rack) setCompute(state, rack, c !== null, c ?? undefined);
+      refresh();
+    },
+  }, () => { marketWin = null; }, coin);
+}
+
 function refresh(): void {
+  marketWin?.update();
   topbar.update(speed);
   toolbar.update(tool, actionSet());
   left.update();
@@ -293,6 +310,7 @@ function mountUi(): void {
       confirming = null;
       renderMenu();
     },
+    () => showMarket(),
   );
   left = mountLeftPanel(
     document.getElementById("left")!,

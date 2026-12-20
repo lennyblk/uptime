@@ -8,7 +8,8 @@ import { CLIM, RACK, SERVERS } from "../data/equipment";
 import { fmtEur, fmtEurRate, fmtKw, fmtNum, fmtTemp, t } from "../i18n";
 import { isThrottled, isWarm, rackTemp } from "../sim/heat";
 import { rentPerHour } from "../sim/contracts";
-import { computing, rackComputePerHour } from "../sim/compute";
+import { coinOf, computing, rackComputePerHour } from "../sim/compute";
+import { COINS } from "../data/compute";
 import { soldServers, upkeepPerHour } from "../sim/upgrades";
 import { rackKw, rackU } from "../sim/power";
 import type { Clim, GameState, Rack, Room, Switch } from "../sim/state";
@@ -147,7 +148,7 @@ function rackCard(state: GameState, room: Room, rack: Rack, selected: number | n
     el("div", "hi", t(itemKeys("rack").name)),
     el("p", "desc", t(itemKeys("rack").desc)),
     row(t("card.mode"), t(rack.compute ? "card.modeCompute" : "card.modeClients"), rack.compute ? "cold" : "hi"),
-    ...(rack.compute ? [el("p", "desc", t("card.computeHelp"))] : []),
+    ...(rack.compute ? [row(t("card.coin"), `${COINS[coinOf(rack)].name} (${COINS[coinOf(rack)].ticker})`, "cold"), el("p", "desc", t("card.computeHelp"))] : []),
     row(t("card.u"), `${used}U / ${RACK.u}U`),
     row(t("card.kw"), fmtKw(kw)),
     row(t("card.heat"), fmtKw(kw)),

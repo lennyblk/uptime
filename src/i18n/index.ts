@@ -1,5 +1,5 @@
 import { NET } from "../data/network";
-import { COMPUTE } from "../data/compute";
+import { COIN_IDS, COINS } from "../data/compute";
 import { CONFIG } from "../data/config";
 import { CONTRACTS } from "../data/contracts";
 import { UPGRADES } from "../data/upgrades";
@@ -71,10 +71,9 @@ function gameSlots(): Record<string, string> {
     techDelay: String(UPGRADES.tech.delayMinutes),
     supportDelay: String(UPGRADES.autoSupport.delayMinutes),
     slaTolerance: String(UPGRADES.sla.toleranceMinutes),
-    mineShare: fmtPct((COMPUTE.yieldPerHour.gpu / CONTRACTS.perServerHour.gpu) * 100),
-    marketLow: fmtPct(COMPUTE.lowPrice * 100),
-    marketMin: fmtPct(COMPUTE.market.min * 100),
-    marketMax: fmtPct(COMPUTE.market.max * 100),
+    // the most a mining server can make, as a share of what a client pays
+    mineShare: fmtPct(Math.max(...COIN_IDS.flatMap((id) => (["web", "storage", "gpu"] as const).map((k) => (COINS[id].yieldPerHour[k] * COINS[id].max) / CONTRACTS.perServerHour[k]))) * 100),
+    coins: COIN_IDS.map((id) => COINS[id].name).join(", "),
   };
 }
 
@@ -96,6 +95,12 @@ export function fmtEurRate(v: number): string {
 }
 
 // Latency, throughput: at most one decimal.
+// A coin's price in €, with as many decimals as its size calls for.
+export function fmtCoin(v: number): string {
+  const digits = v >= 100 ? 1 : v >= 10 ? 2 : 3;
+  return new Intl.NumberFormat(LOCALES[lang], { style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
+}
+
 export function fmtNum(v: number): string {
   return fmt.num.format(v);
 }
